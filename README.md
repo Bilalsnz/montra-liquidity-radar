@@ -4,13 +4,16 @@ Private Telegram DM alerts for tokens launched directly through Montra on Elysiu
 
 ## Architecture
 - api/telegram.ts receives Telegram webhooks and handles private commands.
-- api/monitor.ts performs one bounded blockchain scan per authenticated HTTP request.
+- api/monitor.ts performs one bounded blockchain scan per authenticated HTTP request (manual/testing endpoint).
 - api/setup-webhook.ts securely registers the Telegram webhook.
-- src/worker.ts is the continuous worker for a host that supports long-running processes.
+- src/worker.ts is the continuous blockchain monitor.
+- Vercel Daemon runs src/worker.ts continuously and Vercel Functions handle Telegram webhooks.
 - PostgreSQL/Neon stores subscribers, launches, processed events, and the scan cursor. SQLite is no longer used.
 
-## Hosting limitation
-Vercel Functions can host the webhook and scan endpoint, but they do not stay alive as a 24/7 worker. Vercel Sandbox supports sessions up to 45 minutes on Hobby and has a limited free monthly allowance. It is suitable for testing or short sessions, not dependable free always-on monitoring. The worker remains portable to an always-on host.
+## Vercel hosting
+This repository is configured for Vercel Daemons (public beta), not Vercel Sandbox. Daemons are the Vercel product designed for continuous background workers. The Hobby plan includes 5 Active CPU-hours and 420 GB-hours of provisioned memory each month, shared across the team. This project requests a 1 GiB worker, so its memory allowance covers about 420 running hours (17.5 days) per month; reaching either quota stops the team's daemons until the next month. It is a useful free test/development path, but it does not guarantee uninterrupted 24/7 monitoring for a full month. A paid plan or another always-on host is needed for that.
+
+Daemons run only from production deployments during the beta. They have no inbound HTTP endpoint; the Telegram webhook is handled separately by the Vercel Function.
 
 ## Detection
 - New Montra launches, confirmed by Factory TokenLaunched.
@@ -23,11 +26,9 @@ ModifyLiquidity reports liquidity-unit deltas, not token amounts or HYPE/USD val
 ## Setup
 1. Create a PostgreSQL database (Neon is a suitable option) and copy its connection string into DATABASE_URL.
 2. Import this repository as a Vercel project. Set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, CRON_SECRET, and DATABASE_URL in Production environment variables.
-3. Deploy the project.
-4. Register the webhook with an authenticated POST to https://YOUR-DEPLOYMENT/api/setup-webhook using Authorization: Bearer YOUR_CRON_SECRET.
+3. Deploy to Production. The Vercel Daemon is configured in vercel.json and starts with the production deployment.
+4. Register the Telegram webhook with an authenticated POST to https://YOUR-DEPLOYMENT/api/setup-webhook using Authorization: Bearer YOUR_CRON_SECRET.
 5. Open the bot in Telegram and send /start.
-6. POST to /api/monitor with the same Authorization header for a one-off scan.
-7. For continuous monitoring on a long-running host, run npm run worker.
 
 Never commit the bot token or database credentials.
 
