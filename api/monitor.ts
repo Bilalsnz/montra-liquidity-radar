@@ -1,0 +1,4 @@
+import {ensureSchema,sql} from "../src/db.js";
+import {runMonitorOnce} from "../src/monitor.js";
+import {client} from "../src/chain.js";
+export default async function handler(req:any,res:any){if(req.method!=="POST")return res.status(405).send("Method not allowed");const secret=process.env.CRON_SECRET;if(!secret||req.headers.authorization!=="Bearer "+secret)return res.status(401).send("Unauthorized");try{await ensureSchema();const id=await client.getChainId();if(id!==Number(process.env.CHAIN_ID??99901))return res.status(503).json({ok:false,error:"Wrong RPC chain"});const result=await runMonitorOnce();return res.status(200).json({ok:true,...result});}catch(e){console.error("[monitor-api]",e);return res.status(500).json({ok:false,error:"Monitor scan failed"});}finally{await sql.end({timeout:2});}}
