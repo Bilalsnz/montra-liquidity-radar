@@ -1,0 +1,3 @@
+import {handleTelegramUpdate} from "../src/telegram.js";
+import {ensureSchema} from "../src/db.js";
+export default async function handler(req:any,res:any){if(req.method!=="POST")return res.status(405).send("Method not allowed");const expected=process.env.TELEGRAM_WEBHOOK_SECRET;if(!expected||req.headers["x-telegram-bot-api-secret-token"]!==expected)return res.status(401).send("Unauthorized");try{await ensureSchema();await handleTelegramUpdate(req.body);return res.status(200).json({ok:true});}catch(e){console.error("[webhook]",e);return res.status(500).json({ok:false});}}
