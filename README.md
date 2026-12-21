@@ -1,57 +1,49 @@
 # Montra Liquidity Radar
 
-Telegram alerts for tokens launched directly through Montra on Elysium (Chain ID 99901).
+Private Telegram DM alerts for tokens launched directly through Montra on Elysium (Chain ID 99901).
 
-## v1 scope
+## Architecture
+- api/telegram.ts receives Telegram webhooks and handles private commands.
+- api/monitor.ts performs one bounded blockchain scan per authenticated HTTP request.
+- api/setup-webhook.ts securely registers the Telegram webhook.
+- src/worker.ts is the continuous worker for a host that supports long-running processes.
+- PostgreSQL/Neon stores subscribers, launches, processed events, and the scan cursor. SQLite is no longer used.
+
+## Hosting limitation
+Vercel Functions can host the webhook and scan endpoint, but they do not stay alive as a 24/7 worker. Vercel Sandbox supports sessions up to 45 minutes on Hobby and has a limited free monthly allowance. It is suitable for testing or short sessions, not dependable free always-on monitoring. The worker remains portable to an always-on host.
+
+## Detection
 - New Montra launches, confirmed by Factory TokenLaunched.
-- Initial liquidity only after a matching Launch Hook PoolSeeded event is found in the same transaction receipt.
-- Positive Uniswap v4 ModifyLiquidity deltas for pools discovered from those Montra launches.
-- One public Telegram channel plus private opt-in subscribers.
-- External tokens are deliberately excluded.
+- Initial liquidity only after a matching Launch Hook PoolSeeded event in the same transaction receipt.
+- Positive Uniswap v4 ModifyLiquidity deltas for pools discovered from Montra launches.
+- External tokens excluded; launch transaction liquidity events suppressed.
 
-## Important accuracy notes
-ModifyLiquidity reports a liquidity-unit delta, not the token amounts or HYPE/USD value. Alerts label it as raw units. The event sender is the position caller and may be a position manager, not the beneficial liquidity provider. Initial seed liquidity is also shown as raw units. The initial launch transaction's ModifyLiquidity is suppressed to avoid duplicate alerts.
-
-The scanner uses HTTP eth_getLogs polling because Montra's RPC gateway documentation says WebSocket subscriptions and filters are not supported. It waits for configurable confirmations and stores its cursor and processed log keys in SQLite.
+ModifyLiquidity reports liquidity-unit deltas, not token amounts or HYPE/USD value. The event sender is the position caller and may be a position manager. The scanner uses HTTP eth_getLogs polling because Montra RPC does not support WebSocket subscriptions or filters.
 
 ## Setup
-Requires Node.js 20+ and a Telegram bot token from @BotFather.
+1. Create a PostgreSQL database (Neon is a suitable option) and copy its connection string into DATABASE_URL.
+2. Import this repository as a Vercel project. Set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, CRON_SECRET, and DATABASE_URL in Production environment variables.
+3. Deploy the project.
+4. Register the webhook with an authenticated POST to https://YOUR-DEPLOYMENT/api/setup-webhook using Authorization: Bearer YOUR_CRON_SECRET.
+5. Open the bot in Telegram and send /start.
+6. POST to /api/monitor with the same Authorization header for a one-off scan.
+7. For continuous monitoring on a long-running host, run npm run worker.
 
-1. Clone this repository and run npm install.
-2. Copy .env.example to .env and set TELEGRAM_BOT_TOKEN.
-3. Add the bot as an administrator to your public channel and set TELEGRAM_CHANNEL_ID (optional).
-4. Open the bot and send /start for private alerts.
-5. Run npm run typecheck, npm run build, then npm start.
+Never commit the bot token or database credentials.
 
-For development use npm run dev.
-
-## Configuration
-- TELEGRAM_BOT_TOKEN: required.
-- TELEGRAM_CHANNEL_ID: optional channel username or chat ID.
-- TELEGRAM_ADMIN_IDS: comma-separated Telegram IDs allowed to run /broadcast_test.
-- RPC_URL: defaults to https://montralaunch.com/api/rpc.
-- START_BLOCK: optional factory proxy deployment block for historical backfill. If empty, monitoring starts at the current chain head and avoids a historical alert flood.
-- CONFIRMATIONS: default 2.
-- POLL_INTERVAL_MS: default 4000.
-- BLOCK_RANGE: default 500 (Montra RPC allows up to 10,000 blocks per query).
-- DATABASE_PATH: defaults to ./data/montra-radar.sqlite.
-- MONTRA_TOKEN_URL_TEMPLATE: optional URL containing {address}.
-- ELYSIUM_TX_URL_TEMPLATE: optional explorer URL containing {hash}.
+## Environment
+TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, CRON_SECRET, and DATABASE_URL are required. RPC_URL defaults to Montra Elysium RPC. START_BLOCK optionally enables historical backfill; empty means live-only. CONFIRMATIONS defaults to 2, BLOCK_RANGE to 500, and POLL_INTERVAL_MS to 4000 for the worker. TELEGRAM_ADMIN_IDS is an optional comma-separated list. Optional URL templates use {address} and {hash}.
 
 ## Commands
-/start subscribe · /stop unsubscribe · /latest recent launches · /stats counts · /help command guide.
+/start subscribe · /stop unsubscribe · /latest recent launches · /stats counts · /help commands.
 
-## Known hardening work before production
-- Add explicit block-hash ancestry/reorg rollback and replay. This first cut uses confirmation depth and persistent cursors.
-- Add retry/backoff for RPC rate limits and Telegram delivery queues.
-- Confirm exact liquidity event decoding against live launch/add-liquidity receipts and add integration tests.
-- Consider provider-side log pagination if a range returns more than the RPC response cap.
+## Known hardening work
+Add reorg rollback/replay, a durable notification outbox, retry/backoff, and live integration tests before production use.
 
 ## Official technical references
-- Events: https://montralaunch.com/docs/events
-- Contracts: https://montralaunch.com/docs/contracts
-- RPC gateway: https://montralaunch.com/docs/rpc
-- Build and ABIs: https://montralaunch.com/docs/build
+https://montralaunch.com/docs/events
+https://montralaunch.com/docs/contracts
+https://montralaunch.com/docs/rpc
 
 Factory: 0x38D3ef3A06D18fA3286Fb5dEAfe611be725fcD15
 Launch Hook: 0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC
