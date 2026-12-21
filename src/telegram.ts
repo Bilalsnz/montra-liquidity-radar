@@ -1,30 +1,12 @@
-import TelegramBot from "node-telegram-bot-api";
-import { counts, launches, subscribe, subscribers, unsubscribe } from "./db.js";
-const token = process.env.TELEGRAM_BOT_TOKEN;
-if (!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
-export const bot = new TelegramBot(token,{polling:true});
-const channel = process.env.TELEGRAM_CHANNEL_ID;
-const admins = new Set((process.env.TELEGRAM_ADMIN_IDS ?? "").split(",").map(x=>x.trim()).filter(Boolean));
-const esc = (s:string) => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]!));
-export async function broadcast(message:string) {
- if(channel) try { await bot.sendMessage(channel,message,{parse_mode:"HTML",disable_web_page_preview:true}); } catch(e) { console.error("[telegram] channel:",e); }
- for(const id of subscribers()) try { await bot.sendMessage(id,message,{parse_mode:"HTML",disable_web_page_preview:true}); } catch(e) { console.error("[telegram] DM "+id+":",e); }
-}
-export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string}) {
- const tokenUrl=process.env.MONTRA_TOKEN_URL_TEMPLATE?.replaceAll("{address}",x.token);
- const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["🚀 <b>NEW MONTRA TOKEN + LIQUIDITY</b>","", "🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Initial seed: <b>confirmed</b> · "+esc(x.seed)+" raw liquidity units","🧩 Pool: <code>"+esc(x.poolId)+"</code>","",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"🌐 Montra Launch",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"", "📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
-}
-export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string}) {
- const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["💧 <b>LIQUIDITY POSITION ADDED</b>","", "🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","", "Note: liquidity units are not a HYPE/USD valuation.",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
-}
-export const notifyLaunch = (x:Parameters<typeof launchAlert>[0]) => broadcast(launchAlert(x));
-export const notifyLiquidity = (x:Parameters<typeof liquidityAlert>[0]) => broadcast(liquidityAlert(x));
-bot.onText(/^\/start(?:@\w+)?$/,async m=>{subscribe(String(m.chat.id));await bot.sendMessage(m.chat.id,"🚨 Subscribed to Montra Liquidity Radar. Use /latest, /stats, /stop or /help.");});
-bot.onText(/^\/stop(?:@\w+)?$/,async m=>{unsubscribe(String(m.chat.id));await bot.sendMessage(m.chat.id,"Unsubscribed. Send /start to rejoin.");});
-bot.onText(/^\/latest(?:@\w+)?$/,async m=>{const rows=launches().slice(0,8);await bot.sendMessage(m.chat.id,rows.length?rows.map((x,i)=>(i+1)+". "+x.name+" ($"+x.symbol+")\n"+x.token).join("\n\n"):"No launches recorded yet.");});
-bot.onText(/^\/stats(?:@\w+)?$/,async m=>{const s=counts();await bot.sendMessage(m.chat.id,"📡 Montra Liquidity Radar\nLaunches tracked: "+s.launches+"\nPrivate subscribers: "+s.subscribers);});
-bot.onText(/^\/help(?:@\w+)?$/,async m=>{await bot.sendMessage(m.chat.id,"/start — subscribe\n/stop — unsubscribe\n/latest — recent launches\n/stats — tracker stats\n/help — commands");});
-bot.onText(/^\/broadcast_test(?:@\w+)?$/,async m=>{if(admins.has(String(m.from?.id))) await bot.sendMessage(m.chat.id,"✅ Telegram bot is online.");});
-bot.on("polling_error",e=>console.error("[telegram] polling:",e.message));
+import {counts,launches,subscribe,subscribers,unsubscribe} from "./db.js";
+const token=process.env.TELEGRAM_BOT_TOKEN;if(!token)throw new Error("TELEGRAM_BOT_TOKEN is required");
+const api="https://api.telegram.org/bot"+token;
+const admins=new Set((process.env.TELEGRAM_ADMIN_IDS??"").split(",").map(x=>x.trim()).filter(Boolean));
+const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]!));
+export async function sendMessage(chatId:string|number,text:string){const r=await fetch(api+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true})});const j=await r.json() as {ok:boolean;description?:string};if(!r.ok||!j.ok)throw new Error(j.description??"Telegram sendMessage failed");}
+export async function broadcast(message:string){const ids=await subscribers();const results=await Promise.allSettled(ids.map(id=>sendMessage(id,message)));results.forEach((r,i)=>{if(r.status==="rejected")console.error("[telegram] delivery to",ids[i],r.reason);});}
+export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string}){const tokenUrl=process.env.MONTRA_TOKEN_URL_TEMPLATE?.replaceAll("{address}",x.token);const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);return ["🚀 <b>NEW MONTRA TOKEN + LIQUIDITY</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Initial seed: <b>confirmed</b> · "+esc(x.seed)+" raw liquidity units","🧩 Pool: <code>"+esc(x.poolId)+"</code>","",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"🌐 Montra Launch",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"", "📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");}
+export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string}){const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);return ["💧 <b>LIQUIDITY POSITION ADDED</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","Note: liquidity units are not a HYPE/USD valuation.",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");}
+export const notifyLaunch=(x:Parameters<typeof launchAlert>[0])=>broadcast(launchAlert(x));
+export const notifyLiquidity=(x:Parameters<typeof liquidityAlert>[0])=>broadcast(liquidityAlert(x));
+export async function handleTelegramUpdate(update:any){const m=update?.message;if(!m?.chat?.id||typeof m.text!=="string")return;const id=String(m.chat.id);const cmd=m.text.trim().split(/\s+/,1)[0].split("@")[0];if(cmd==="/start"){await subscribe(id);await sendMessage(id,"🚨 Subscribed to Montra Liquidity Radar. Use /latest, /stats, /stop or /help.");}else if(cmd==="/stop"){await unsubscribe(id);await sendMessage(id,"Unsubscribed. Send /start to rejoin.");}else if(cmd==="/latest"){const rows=(await launches()).slice(0,8);await sendMessage(id,rows.length?rows.map((x,i)=>(i+1)+". "+esc(x.name)+" ($"+esc(x.symbol)+")\n<code>"+esc(x.token)+"</code>").join("\n\n"):"No launches recorded yet.");}else if(cmd==="/stats"){const s=await counts();await sendMessage(id,"📡 Montra Liquidity Radar\nLaunches tracked: "+s.launches+"\nPrivate subscribers: "+s.subscribers);}else if(cmd==="/help"){await sendMessage(id,"/start — subscribe\n/stop — unsubscribe\n/latest — recent launches\n/stats — tracker stats\n/help — commands");}else if(cmd==="/broadcast_test"&&admins.has(String(m.from?.id))){await sendMessage(id,"✅ Telegram bot webhook is online.");}}
