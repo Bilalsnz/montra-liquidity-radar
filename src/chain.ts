@@ -1,14 +1,23 @@
-import { defineChain, http, createPublicClient, parseAbiItem } from "viem";
+import { defineChain, http, createPublicClient, parseAbiItem, fallback } from "viem";
+
+const rpcUrls = (process.env.RPC_URLS ?? process.env.RPC_URL ?? "https://rpc.elysium.kinetiq.xyz,https://montralaunch.com/api/rpc")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean);
 
 export const chain = defineChain({
   id: Number(process.env.CHAIN_ID ?? 99901),
   name: "Elysium",
   nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
-  rpcUrls: { default: { http: [process.env.RPC_URL ?? "https://montralaunch.com/api/rpc"] } },
+  rpcUrls: { default: { http: rpcUrls } },
 });
 export const client = createPublicClient({
   chain,
-  transport: http(process.env.RPC_URL ?? "https://montralaunch.com/api/rpc", { timeout: 20000, retryCount: 2 }),
+  transport: fallback(rpcUrls.map((url) => http(url, { timeout: 20000, retryCount: 1 })), {
+    rank: false,
+    retryCount: 2,
+    retryDelay: 500,
+  }),
 });
 export const FACTORY = (process.env.FACTORY_ADDRESS ?? "0x38D3ef3A06D18fA3286Fb5dEAfe611be725fcD15") as `0x${string}`;
 export const HOOK = (process.env.LAUNCH_HOOK_ADDRESS ?? "0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC") as `0x${string}`;
