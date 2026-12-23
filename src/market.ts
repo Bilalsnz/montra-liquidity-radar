@@ -191,7 +191,6 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
     return null;
   }
 
-  const latest = await rpcCall("eth_blockNumber", []) as string;
   const [slot0, modifyLogs] = await Promise.all([
     rpcCall("eth_call", [{ to: STATE_VIEW, data: GET_SLOT0 + poolId.slice(2) }, blockTag]) as Promise<string>,
     rpcCall("eth_getLogs", [{
@@ -239,8 +238,8 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
   return quoteAmount * quoteUsd;
 }
 
-export async function getPoolLiquidityUsd(token: string, poolId: string, launchBlock: string | bigint): Promise<number | null> {
-  const cacheKey = poolId.toLowerCase();
+export async function getPoolLiquidityUsd(token: string, poolId: string, launchBlock: string | bigint, atBlock: string | bigint): Promise<number | null> {
+  const cacheKey = poolId.toLowerCase() + ":" + BigInt(atBlock).toString();
   const cached = liquidityCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 2500) return cached.value;
 
