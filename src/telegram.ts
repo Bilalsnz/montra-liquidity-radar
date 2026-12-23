@@ -21,7 +21,7 @@ export function launchAlert(x:{name:string;symbol:string;token:string;creator:st
 }
 export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string}){
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["💧 <b>LIQUIDITY POSITION ADDED</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","Note: liquidity units are not a HYPE/USD valuation.",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
+ return ["💧 <b>LIQUIDITY POSITION ADDED</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","Note: liquidity units are not a HYPE/USD valuation.","🛒 <a href=\\""+tradeUrl+"\\">Trade on Montra</a> · paste the contract address above",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
 }
 export const notifyLaunch=(x:Parameters<typeof launchAlert>[0])=>broadcast(launchAlert(x),"launch");
 export const notifyLiquidity=(x:Parameters<typeof liquidityAlert>[0])=>broadcast(liquidityAlert(x),"liquidity");
