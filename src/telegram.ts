@@ -3,6 +3,7 @@ const token=process.env.TELEGRAM_BOT_TOKEN;
 if(!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
 const api="https://api.telegram.org/bot"+token;
 const admins=new Set((process.env.TELEGRAM_ADMIN_IDS??"").split(",").map(x=>x.trim()).filter(Boolean));
+const tradeUrl="https://montra.exchange/swap/";
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]!));
 export async function sendMessage(chatId:string|number,text:string){
  const r=await fetch(api+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true})});
@@ -14,14 +15,14 @@ export async function broadcast(message:string,kind:"launch"|"liquidity"){
  const results=await Promise.allSettled(ids.map(id=>sendMessage(id,message)));
  results.forEach((r,i)=>{if(r.status==="rejected") console.error("[telegram] delivery to",ids[i],r.reason);});
 }
-export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string}){
+export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string;liquidityUsd:number;minimumUsd:number}){
  const tokenUrl=process.env.MONTRA_TOKEN_URL_TEMPLATE?.replaceAll("{address}",x.token);
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["🚀 <b>NEW MONTRA TOKEN + LIQUIDITY</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Initial seed: <b>confirmed</b> · "+esc(x.seed)+" raw liquidity units","🧩 Pool: <code>"+esc(x.poolId)+"</code>","",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"🌐 Montra Launch",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"","📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
+ return ["🚀 <b>NEW MONTRA TOKEN + LIQUIDITY</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","🧩 Pool: <code>"+esc(x.poolId)+"</code>","", "🛒 <a href=\""+tradeUrl+"\">Trade on Montra</a> · paste the contract address above",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"","📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
 }
-export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string}){
+export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string;liquidityUsd:number;minimumUsd:number}){
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["💧 <b>LIQUIDITY POSITION ADDED</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","Note: liquidity units are not a HYPE/USD valuation.","🛒 <a href=\\""+tradeUrl+"\\">Trade on Montra</a> · paste the contract address above",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
+ return ["💧 <b>MONTRA LIQUIDITY THRESHOLD MET</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","📊 Current pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl+"\">Trade on Montra</a> · paste the contract address above",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
 }
 export const notifyLaunch=(x:Parameters<typeof launchAlert>[0])=>broadcast(launchAlert(x),"launch");
 export const notifyLiquidity=(x:Parameters<typeof liquidityAlert>[0])=>broadcast(liquidityAlert(x),"liquidity");
