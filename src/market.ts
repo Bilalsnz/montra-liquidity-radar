@@ -21,6 +21,7 @@ type RpcLog = { topics: string[]; data: string; blockNumber: string; transaction
 type PositionKey = { owner: string; tickLower: number; tickUpper: number; salt: string };
 
 let hypePriceCache: { at: number; usd: number } | null = null;
+const quotePriceCache = new Map<string, { at: number; usd: number; decimals: number }>();
 const liquidityCache = new Map<string, { at: number; value: number | null }>();
 
 async function rpcCall(method: string, params: unknown[]): Promise<any> {
@@ -151,24 +152,72 @@ async function hypeUsdPrice(): Promise<number> {
   }
 }
 
-async function positionLiquidity(poolId: string, position: PositionKey): Promise<bigint> {
+
+async function quoteUsdAndDecimals(token: string, quoteAddress: string): Promise<{ usd: number; decimals: number } | null> {
+  if (quoteAddress === ZERO_ADDRESS) {
+    try {
+      return { usd: await hypeUsdPrice(), decimals: 18 };
+    } catch (error) {
+      console.warn("[market] Hyperliquid HYPE price unavailable; trying Montra quote price", error);
+    }
+  }
+
+  const cacheKey = token.toLowerCase();
+  const cached = quotePriceCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < 30_000) {
+    return { usd: cached.usd, decimals: cached.decimals };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch("https://montralaunch.com/api/tokens/" + token.toLowerCase(), {
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("Montra token API returned " + response.status);
+    const card = await response.json() as {
+      quote?: { address?: string; decimals?: number; usd?: string | number | null; usdAt?: number | null };
+    };
+    const quote = card.quote;
+    if (!quote || quote.address?.toLowerCase() !== quoteAddress.toLowerCase()) {
+      throw new Error("Montra quote metadata did not match the on-chain pool");
+    }
+    const usd = Number(quote.usd);
+    const decimals = Number(quote.decimals);
+    if (!Number.isFinite(usd) || usd <= 0 || !Number.isInteger(decimals) || decimals < 6 || decimals > 18) {
+      throw new Error("Montra quote USD price or decimals are unavailable");
+    }
+    if (quote.usdAt != null && Date.now() - Number(quote.usdAt) > 10 * 60_000) {
+      throw new Error("Montra quote USD price is stale");
+    }
+    quotePriceCache.set(cacheKey, { at: Date.now(), usd, decimals });
+    return { usd, decimals };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function positionLiquidity(poolId: string, position: PositionKey, blockTag: string): Promise<bigint> {
   const data = GET_POSITION_INFO
     + poolId.slice(2)
     + position.owner.slice(2).toLowerCase().padStart(64, "0")
     + intWord(position.tickLower)
     + intWord(position.tickUpper)
     + position.salt.slice(2);
-  const result = await rpcCall("eth_call", [{ to: STATE_VIEW, data }, "latest"]) as string;
+  const result = await rpcCall("eth_call", [{ to: STATE_VIEW, data }, blockTag]) as string;
   return word(result, 0);
 }
 
-async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBlock: bigint): Promise<number | null> {
+async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBlock: bigint, atBlock: bigint): Promise<number | null> {
+  if (atBlock < launchBlock) return null;
   const fromBlock = "0x" + launchBlock.toString(16);
+  const blockTag = "0x" + atBlock.toString(16);
   const initializeLogs = await rpcCall("eth_getLogs", [{
     address: POOL_MANAGER,
     topics: [INITIALIZE_TOPIC, poolId],
     fromBlock,
-    toBlock: "latest",
+    toBlock: blockTag,
   }]) as RpcLog[];
   const initialized = initializeLogs[0];
   if (!initialized || initialized.topics.length < 4) {
@@ -185,19 +234,13 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
     return null;
   }
   const quoteIsCurrency0 = quoteAddress === currency0;
-  if (quoteAddress !== ZERO_ADDRESS) {
-    console.warn("[market] USD price feed not configured for quote asset", quoteAddress, poolId);
-    return null;
-  }
-
-  const latest = await rpcCall("eth_blockNumber", []) as string;
   const [slot0, modifyLogs] = await Promise.all([
-    rpcCall("eth_call", [{ to: STATE_VIEW, data: GET_SLOT0 + poolId.slice(2) }, "latest"]) as Promise<string>,
+    rpcCall("eth_call", [{ to: STATE_VIEW, data: GET_SLOT0 + poolId.slice(2) }, blockTag]) as Promise<string>,
     rpcCall("eth_getLogs", [{
       address: POOL_MANAGER,
       topics: [MODIFY_LIQUIDITY_TOPIC, poolId],
       fromBlock,
-      toBlock: latest,
+      toBlock: blockTag,
     }]) as Promise<RpcLog[]>,
   ]);
   const sqrtPriceX96 = word(slot0, 0);
@@ -221,7 +264,7 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
   if (positions.size === 0) return 0;
   let quoteAmountRaw = 0n;
   for (const position of positions.values()) {
-    const liquidity = await positionLiquidity(poolId, position);
+    const liquidity = await positionLiquidity(poolId, position, blockTag);
     if (liquidity === 0n) continue;
     quoteAmountRaw += quoteAmountForPosition(
       liquidity,
@@ -232,19 +275,20 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
     );
   }
 
-  const quoteUsd = await hypeUsdPrice();
-  const quoteAmount = Number(quoteAmountRaw) / 1e18;
+  const quotePrice = await quoteUsdAndDecimals(token, quoteAddress);
+  if (!quotePrice) return null;
+  const quoteAmount = Number(quoteAmountRaw) / (10 ** quotePrice.decimals);
   if (!Number.isFinite(quoteAmount)) return null;
-  return quoteAmount * quoteUsd;
+  return quoteAmount * quotePrice.usd;
 }
 
-export async function getPoolLiquidityUsd(token: string, poolId: string, launchBlock: string | bigint): Promise<number | null> {
-  const cacheKey = poolId.toLowerCase();
+export async function getPoolLiquidityUsd(token: string, poolId: string, launchBlock: string | bigint, atBlock: string | bigint): Promise<number | null> {
+  const cacheKey = poolId.toLowerCase() + ":" + BigInt(atBlock).toString();
   const cached = liquidityCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 2500) return cached.value;
 
   try {
-    const amount = await calculatePoolLiquidityUsd(token, poolId, BigInt(launchBlock));
+    const amount = await calculatePoolLiquidityUsd(token, poolId, BigInt(launchBlock), BigInt(atBlock));
     liquidityCache.set(cacheKey, { at: Date.now(), value: amount });
     return amount;
   } catch (error) {
