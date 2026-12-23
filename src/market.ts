@@ -158,7 +158,7 @@ async function positionLiquidity(poolId: string, position: PositionKey): Promise
     + intWord(position.tickLower)
     + intWord(position.tickUpper)
     + position.salt.slice(2);
-  const result = await rpcCall("eth_call", [{ to: STATE_VIEW, data: "0x" + data }, "latest"]) as string;
+  const result = await rpcCall("eth_call", [{ to: STATE_VIEW, data }, "latest"]) as string;
   return word(result, 0);
 }
 
