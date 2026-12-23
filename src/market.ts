@@ -151,24 +151,24 @@ async function hypeUsdPrice(): Promise<number> {
   }
 }
 
-async function positionLiquidity(poolId: string, position: PositionKey): Promise<bigint> {
+async function positionLiquidity(poolId: string, position: PositionKey, blockTag: string): Promise<bigint> {
   const data = GET_POSITION_INFO
     + poolId.slice(2)
     + position.owner.slice(2).toLowerCase().padStart(64, "0")
     + intWord(position.tickLower)
     + intWord(position.tickUpper)
     + position.salt.slice(2);
-  const result = await rpcCall("eth_call", [{ to: STATE_VIEW, data }, "latest"]) as string;
+  const result = await rpcCall("eth_call", [{ to: STATE_VIEW, data }, blockTag]) as string;
   return word(result, 0);
 }
 
-async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBlock: bigint): Promise<number | null> {
-  const fromBlock = "0x" + launchBlock.toString(16);
+async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBlock: bigint, atBlock: bigint): Promise<number | null> {
+  if (atBlock < launchBlock) return null;\n  const fromBlock = "0x" + launchBlock.toString(16);\n  const blockTag = "0x" + atBlock.toString(16);
   const initializeLogs = await rpcCall("eth_getLogs", [{
     address: POOL_MANAGER,
     topics: [INITIALIZE_TOPIC, poolId],
     fromBlock,
-    toBlock: "latest",
+    toBlock: blockTag,
   }]) as RpcLog[];
   const initialized = initializeLogs[0];
   if (!initialized || initialized.topics.length < 4) {
@@ -192,12 +192,12 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
 
   const latest = await rpcCall("eth_blockNumber", []) as string;
   const [slot0, modifyLogs] = await Promise.all([
-    rpcCall("eth_call", [{ to: STATE_VIEW, data: GET_SLOT0 + poolId.slice(2) }, "latest"]) as Promise<string>,
+    rpcCall("eth_call", [{ to: STATE_VIEW, data: GET_SLOT0 + poolId.slice(2) }, blockTag]) as Promise<string>,
     rpcCall("eth_getLogs", [{
       address: POOL_MANAGER,
       topics: [MODIFY_LIQUIDITY_TOPIC, poolId],
       fromBlock,
-      toBlock: latest,
+      toBlock: blockTag,
     }]) as Promise<RpcLog[]>,
   ]);
   const sqrtPriceX96 = word(slot0, 0);
@@ -221,7 +221,7 @@ async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBl
   if (positions.size === 0) return 0;
   let quoteAmountRaw = 0n;
   for (const position of positions.values()) {
-    const liquidity = await positionLiquidity(poolId, position);
+    const liquidity = await positionLiquidity(poolId, position, blockTag);
     if (liquidity === 0n) continue;
     quoteAmountRaw += quoteAmountForPosition(
       liquidity,
@@ -244,7 +244,7 @@ export async function getPoolLiquidityUsd(token: string, poolId: string, launchB
   if (cached && Date.now() - cached.at < 2500) return cached.value;
 
   try {
-    const amount = await calculatePoolLiquidityUsd(token, poolId, BigInt(launchBlock));
+    const amount = await calculatePoolLiquidityUsd(token, poolId, BigInt(launchBlock), BigInt(atBlock));
     liquidityCache.set(cacheKey, { at: Date.now(), value: amount });
     return amount;
   } catch (error) {
