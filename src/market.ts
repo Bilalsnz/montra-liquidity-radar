@@ -171,7 +171,7 @@ async function quoteUsdAndDecimals(token: string, quoteAddress: string): Promise
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 7000);
   try {
-    const response = await fetch("https://montralaunch.com/api/tokens/" + token.toLowerCase(), {
+    const response = await fetch("https://montralaunch.com/api/api/tokens/" + token.toLowerCase(), {
       headers: { accept: "application/json" },
       signal: controller.signal,
     });
