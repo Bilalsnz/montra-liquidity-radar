@@ -163,7 +163,8 @@ async function positionLiquidity(poolId: string, position: PositionKey, blockTag
 }
 
 async function calculatePoolLiquidityUsd(token: string, poolId: string, launchBlock: bigint, atBlock: bigint): Promise<number | null> {
-  if (atBlock < launchBlock) return null;\n  const fromBlock = "0x" + launchBlock.toString(16);\n  const blockTag = "0x" + atBlock.toString(16);
+  if (atBlock < launchBlock) return null;
+  const fromBlock = "0x" + launchBlock.toString(16);\n  const blockTag = "0x" + atBlock.toString(16);
   const initializeLogs = await rpcCall("eth_getLogs", [{
     address: POOL_MANAGER,
     topics: [INITIALIZE_TOPIC, poolId],
