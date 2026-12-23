@@ -52,7 +52,7 @@ async function onLaunch(log:any){
  }
  const info=await metadata(token);
  await saveLaunch({poolId,token,creator,...info,txHash:log.transactionHash,blockNumber:log.blockNumber,seedLiquidity:seed.toString()});
- const liquidityUsd=await getPoolLiquidityUsd(token,poolId,log.blockNumber);
+ const liquidityUsd=await getPoolLiquidityUsd(token,poolId,log.blockNumber,log.blockNumber);
  if(meetsLiquidityThreshold(liquidityUsd)){
   await maybeNotifyLaunch({...info,token,creator,seedLiquidity:seed.toString()},poolId,log.transactionHash,liquidityUsd);
   console.log("[launch] threshold met",info.symbol,"$"+liquidityUsd.toFixed(2),token);
@@ -75,7 +75,7 @@ async function onLiquidity(log:any){
   return;
  }
  if(liquidityDelta>0n){
-  const liquidityUsd=await getPoolLiquidityUsd(t.token,id,t.blockNumber);
+  const liquidityUsd=await getPoolLiquidityUsd(t.token,id,t.blockNumber,log.blockNumber??BigInt(t.blockNumber));
   if(meetsLiquidityThreshold(liquidityUsd)){
    await maybeNotifyLaunch(t,id,log.transactionHash,liquidityUsd);
    await notifyLiquidity({
@@ -99,7 +99,7 @@ async function onSwap(log:any){
  const {id}=e.args;
  const t=await launchForPool(id);
  if(!t){await mark(k,log.transactionHash,log.blockNumber??0n);return;}
- const liquidityUsd=await getPoolLiquidityUsd(t.token,id,t.blockNumber);
+ const liquidityUsd=await getPoolLiquidityUsd(t.token,id,t.blockNumber,log.blockNumber??BigInt(t.blockNumber));
  if(meetsLiquidityThreshold(liquidityUsd)){
   await maybeNotifyLaunch(t,id,log.transactionHash,liquidityUsd);
   console.log("[launch] quote-side liquidity threshold reached after swap",t.symbol,"$"+liquidityUsd.toFixed(2));
