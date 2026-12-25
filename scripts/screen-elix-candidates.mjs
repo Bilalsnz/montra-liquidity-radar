@@ -181,7 +181,7 @@ async function main() {
       holdersRoute: "/api/tokens/{token}/holders?limit=20",
       launchPagesRead: pagesRead,
       launchCardsSeen: launchCards.length,
-      directoryCardsSeen: directoryCards.length,
+      directoryCardsSeen: directoryCards.length,\n      directoryFetchError,
       uniqueAssetsSeen: byAddress.size,
       shortlistSize: candidates.length,
       completeEvidenceFetches: complete,
