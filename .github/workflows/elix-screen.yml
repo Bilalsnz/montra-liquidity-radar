@@ -2,6 +2,13 @@ name: ELIX candidate screening
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/elix-index-foundation
+    paths:
+      - "scripts/screen-elix-candidates.mjs"
+      - "scripts/screen-elix-candidates.test.mjs"
+      - ".github/workflows/elix-screen.yml"
 
 permissions:
   contents: read
@@ -9,7 +16,7 @@ permissions:
 jobs:
   screen:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out ELIX branch
         uses: actions/checkout@v4
@@ -19,7 +26,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Collect Montra candidate evidence
+      - name: Validate screening helpers
+        run: node --test scripts/screen-elix-candidates.test.mjs
+      - name: Collect live Montra candidate evidence
         run: node scripts/screen-elix-candidates.mjs
       - name: Upload timestamped evidence
         uses: actions/upload-artifact@v4
