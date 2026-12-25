@@ -88,7 +88,7 @@ export function evidenceRow(token, evidence = {}) {
     launchedAt: token.launchedAt ?? detail.launchedAt ?? null,
     lastTradeAt: token.lastTradeAt ?? detail.lastTradeAt ?? null,
     change24hPct: toNumber(token.change24hPct ?? detail.change24hPct),
-    directoryDepthHype: weiToUnits(directoryToken.depthWei, directoryToken.decimals ?? 18),
+    directoryDepthHype: weiToUnits(directoryToken.depthWei, 18),
     directoryPoolCount: directoryPools.length,
     directorySwaps: directoryPools.reduce((sum, pool) => sum + (toNumber(pool.swaps) ?? 0), 0),
     directoryLastTradeAt: directoryPools.reduce((latest, pool) => Math.max(latest, toNumber(pool.lastSwapAt) ?? 0), 0) || null,
