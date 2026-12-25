@@ -4,25 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07131b">
-  <title>Montra Liquidity Radar</title>
+  <meta name="description" content="ELIX is an independent Elysium ecosystem liquidity intelligence project and proposed fixed-basket Montra Composite.">
+  <title>ELIX — Elysium Liquidity Index</title>
   <style>
     :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,#12313a 0,#07131b 48%);color:#e8f4f3;display:grid;place-items:center;padding:24px}
-    main{width:min(560px,100%);border:1px solid #24434a;background:#0b1c24e8;border-radius:22px;padding:32px;box-shadow:0 24px 80px #0006}
-    .mark{font-size:13px;letter-spacing:.18em;color:#66e0c2;font-weight:800}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#66e0c2;margin-right:8px;box-shadow:0 0 12px #66e0c2}
-    h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:26px 0 12px}p{color:#a9c1c2;line-height:1.65}
-    .status{margin-top:28px;padding:14px 16px;border:1px solid #24434a;border-radius:12px;color:#c9e6df;font-size:14px}
-    code{color:#66e0c2}footer{margin-top:24px;font-size:12px;color:#779394}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% -10%,#16483e 0,transparent 42%),radial-gradient(circle at 0% 40%,#142a3a 0,transparent 42%),#07131b;color:#e8f4f3;padding:28px}
+    main{width:min(1040px,100%);margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid #24434a;padding:10px 0 24px}.brand{font-size:13px;letter-spacing:.2em;color:#72e6c3;font-weight:850}.pill{border:1px solid #31534f;border-radius:99px;padding:8px 12px;color:#a8c9bf;font-size:11px;letter-spacing:.12em}
+    .hero{padding:82px 0 54px;max-width:780px}.eyebrow{color:#72e6c3;font-size:12px;letter-spacing:.2em;font-weight:800}h1{font-size:clamp(48px,9vw,92px);line-height:.95;letter-spacing:-.065em;margin:20px 0}h1 span{color:#72e6c3}.lead{font-size:clamp(17px,2.4vw,21px);line-height:1.65;color:#abc3c4;max-width:700px}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}.button{display:inline-block;text-decoration:none;padding:13px 18px;border-radius:10px;font-weight:750;font-size:14px}.primary{background:#72e6c3;color:#071b19}.secondary{border:1px solid #31515a;color:#d9e8e5}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0 30px}.card{background:#0b1c24cc;border:1px solid #24434a;border-radius:16px;padding:22px}.card small{color:#72e6c3;letter-spacing:.14em;font-size:10px;font-weight:800}.card h2{font-size:19px;margin:12px 0 8px}.card p{color:#9db6b8;line-height:1.6;font-size:14px;margin:0}
+    .status{margin-top:16px;padding:18px 20px;border:1px solid #6a5832;background:#211e16;border-radius:14px;color:#e6d5a5;line-height:1.6;font-size:14px}.status strong{color:#f2dfa8}
+    footer{border-top:1px solid #24434a;margin-top:54px;padding:22px 0;color:#718d91;font-size:12px;line-height:1.7}
+    @media(max-width:720px){body{padding:18px}.hero{padding:64px 0 38px}.grid{grid-template-columns:1fr}}
   </style>
 </head>
-<body>
-  <main>
-    <div class="mark"><span class="dot"></span>MONTRA / ELYSIUM</div>
-    <h1>Liquidity Radar</h1>
-    <p>Private Telegram alerts for new tokens launched through Montra and liquidity added to their pools.</p>
-    <div class="status">API service deployed · monitoring worker configured separately</div>
-    <p>Open <code>@MontraLiquidityRadarBot</code> on Telegram and send <code>/start</code> to subscribe when setup is complete.</p>
-    <footer>Independent ecosystem utility · Not affiliated with Montra</footer>
-  </main>
-</body>
-</html>
+<body><main>
+  <header class="top"><div class="brand">E✳ ELIX / ELYSIUM</div><div class="pill">INDEPENDENT INDEX INTELLIGENCE</div></header>
+  <section class="hero">
+    <div class="eyebrow">LIQUIDITY · MOMENTUM · ECOSYSTEM SIGNALS</div>
+    <h1>See the flow.<br><span>Read the index.</span></h1>
+    <p class="lead">ELIX is an independent Elysium ecosystem intelligence project pairing real-time Montra launch and liquidity alerts with a transparent fixed-basket Composite designed to make ecosystem activity easier to follow.</p>
+    <div class="actions"><a class="button primary" href="https://t.me/MontraLiquidityRadarBot">Open Telegram bot ↗</a><a class="button secondary" href="https://montramarkets.xyz/composites">Explore Montra Composites ↗</a></div>
+  </section>
+  <section class="grid">
+    <article class="card"><small>01 / COMPOSITE</small><h2>A transparent basket</h2><p>A proposed fixed basket selected using observable liquidity, trading activity, holder activity and ecosystem relevance. Constituents and weights will be published only after the actual Montra Composite is created and verified.</p></article>
+    <article class="card"><small>02 / TELEGRAM</small><h2>Liquidity intelligence</h2><p>Private alerts for new Montra launches and liquidity events on Elysium, delivered directly to subscribers with token, pool and transaction references.</p></article>
+    <article class="card"><small>03 / METHODOLOGY</small><h2>Evidence over hype</h2><p>Published weights must total 100%. Performance will use a verifiable Composite price or NAV source. No invented returns and no implied automatic rebalancing.</p></article>
+  </section>
+  <div class="status"><strong>BUILD STATUS · COMPOSITE NOT YET PUBLISHED</strong><br>The Telegram monitoring foundation is in place. The ELIX basket is still a proposal; this page does not claim that an on-chain Composite has already been created or that ELIX has live NAV/performance data.</div>
+  <footer>Independent community project · Not affiliated with or endorsed by Montra. Digital assets are volatile; this is ecosystem information, not investment advice.</footer>
+</main></body></html>

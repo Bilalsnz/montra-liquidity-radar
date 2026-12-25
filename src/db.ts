@@ -12,6 +12,8 @@ export function ensureSchema(){
   await sql.unsafe("CREATE TABLE IF NOT EXISTS radar_subscribers (chat_id TEXT PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),launch_alerts BOOLEAN NOT NULL DEFAULT TRUE,liquidity_alerts BOOLEAN NOT NULL DEFAULT TRUE)");
   await sql.unsafe("ALTER TABLE radar_subscribers ADD COLUMN IF NOT EXISTS launch_alerts BOOLEAN NOT NULL DEFAULT TRUE");
   await sql.unsafe("ALTER TABLE radar_subscribers ADD COLUMN IF NOT EXISTS liquidity_alerts BOOLEAN NOT NULL DEFAULT TRUE");
+  await sql.unsafe("CREATE TABLE IF NOT EXISTS radar_users (chat_id TEXT PRIMARY KEY,first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await sql.unsafe("INSERT INTO radar_users(chat_id,first_seen_at,last_seen_at) SELECT chat_id,created_at,created_at FROM radar_subscribers ON CONFLICT(chat_id) DO NOTHING");
  })(); return schemaReady;
 }
 export async function state(key:string){await ensureSchema();const r=await sql`SELECT value FROM radar_state WHERE key=${key}`;return r[0]?.value as string|undefined;}
@@ -23,8 +25,9 @@ export async function launches(){await ensureSchema();return await sql`SELECT po
 export async function launchForPool(id:string){await ensureSchema();const r=await sql`SELECT pool_id AS "poolId",token,creator,name,symbol,tx_hash AS "txHash",block_number::text AS "blockNumber",seed_liquidity AS "seedLiquidity" FROM radar_launches WHERE lower(pool_id)=lower(${id}) LIMIT 1`;return r[0] as {poolId:string;token:string;creator:string;name:string;symbol:string;txHash:string;blockNumber:string;seedLiquidity:string}|undefined;}
 export async function launchAlertSent(id:string){await ensureSchema();const r=await sql`SELECT launch_alert_sent FROM radar_launches WHERE lower(pool_id)=lower(${id}) LIMIT 1`;return Boolean(r[0]?.launch_alert_sent);}
 export async function markLaunchAlertSent(id:string){await ensureSchema();await sql`UPDATE radar_launches SET launch_alert_sent=TRUE WHERE lower(pool_id)=lower(${id})`;}
+export async function trackUser(id:string){await ensureSchema();await sql`INSERT INTO radar_users(chat_id) VALUES(${id}) ON CONFLICT(chat_id) DO UPDATE SET last_seen_at=NOW()`;}
 export async function subscribe(id:string){await ensureSchema();await sql`INSERT INTO radar_subscribers(chat_id) VALUES(${id}) ON CONFLICT(chat_id) DO NOTHING`;}
 export async function unsubscribe(id:string){await ensureSchema();await sql`DELETE FROM radar_subscribers WHERE chat_id=${id}`;}
 export async function setAlertPreference(id:string,kind:"launch"|"liquidity",enabled:boolean){await ensureSchema();const column=kind==="launch"?"launch_alerts":"liquidity_alerts";await sql.unsafe(`UPDATE radar_subscribers SET ${column}=$1 WHERE chat_id=$2`,[enabled,id]);}
 export async function subscribers(kind?:"launch"|"liquidity"){await ensureSchema();const column=kind==="launch"?"launch_alerts":kind==="liquidity"?"liquidity_alerts":null;const r=column?await sql.unsafe(`SELECT chat_id FROM radar_subscribers WHERE ${column}=TRUE ORDER BY created_at`):await sql`SELECT chat_id FROM radar_subscribers ORDER BY created_at`;return r.map(x=>String(x.chat_id));}
-export async function counts(){await ensureSchema();const r=await sql`SELECT (SELECT COUNT(*) FROM radar_launches)::int AS launches,(SELECT COUNT(*) FROM radar_subscribers)::int AS subscribers`;return {launches:Number(r[0].launches),subscribers:Number(r[0].subscribers)};}
+export async function counts(){await ensureSchema();const r=await sql`SELECT (SELECT COUNT(*) FROM radar_launches)::int AS launches,(SELECT COUNT(*) FROM radar_subscribers)::int AS subscribers,(SELECT COUNT(*) FROM radar_users)::int AS users,(SELECT COUNT(*) FROM radar_users WHERE last_seen_at>=NOW()-INTERVAL '30 days')::int AS active_30d`;return {launches:Number(r[0].launches),subscribers:Number(r[0].subscribers),users:Number(r[0].users),active30d:Number(r[0].active_30d)};}

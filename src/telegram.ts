@@ -1,4 +1,5 @@
-import {counts,launches,subscribe,subscribers,unsubscribe,setAlertPreference} from "./db.js";
+import {counts,launches,subscribe,subscribers,unsubscribe,setAlertPreference,trackUser} from "./db.js";
+import {basketAssets,basketStatus} from "./elix.js";
 const token=process.env.TELEGRAM_BOT_TOKEN;
 if(!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
 const api="https://api.telegram.org/bot"+token;
@@ -18,26 +19,32 @@ export async function broadcast(message:string,kind:"launch"|"liquidity"){
 export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string;liquidityUsd:number;minimumUsd:number}){
  const tokenUrl=process.env.MONTRA_TOKEN_URL_TEMPLATE?.replaceAll("{address}",x.token);
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["🚀 <b>NEW MONTRA TOKEN + LIQUIDITY</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","🧩 Pool: <code>"+esc(x.poolId)+"</code>","", "🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"","📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
+ return ["🧭 <b>ELIX · NEW MONTRA TOKEN + LIQUIDITY</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"","📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
 }
 export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string;liquidityUsd:number;minimumUsd:number}){
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["💧 <b>MONTRA LIQUIDITY THRESHOLD MET</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","📊 Current pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
+ return ["💧 <b>ELIX · LIQUIDITY THRESHOLD MET</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","📊 Current pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
 }
 export const notifyLaunch=(x:Parameters<typeof launchAlert>[0])=>broadcast(launchAlert(x),"launch");
 export const notifyLiquidity=(x:Parameters<typeof liquidityAlert>[0])=>broadcast(liquidityAlert(x),"liquidity");
+function formatIndex():string{
+ const assets=basketAssets();
+ if(!assets.length)return "🧭 <b>ELIX · Elysium Liquidity Index</b>\n\nThe Composite basket has not been published yet. We will show verified holdings and weights here once the Montra Composite is created and its configuration is confirmed.\n\nNo token constituents or performance figures are being assumed.";
+ return "🧭 <b>ELIX · Elysium Liquidity Index</b>\n<i>Configured basket preview · not proof of an on-chain Composite</i>\n\n"+assets.map(a=>"• <b>"+esc(a.name)+" ($"+esc(a.symbol)+")</b> — "+a.weight.toFixed(2)+"%\n<code>"+esc(a.address)+"</code>").join("\n\n")+"\n\nWeights total 100%. Verify the published Montra Composite before treating this as the live basket.";
+}
 export async function handleTelegramUpdate(update:any){
  const m=update?.message;
  if(!m?.chat?.id||typeof m.text!=="string") return;
  const id=String(m.chat.id);
+ await trackUser(id);
  const parts=m.text.trim().split(/\s+/);
- const cmd=parts[0].split("@")[0];
+ const cmd=parts[0].split("@")[0].toLowerCase();
  if(cmd==="/start"){
   await subscribe(id);
-  await sendMessage(id,"🚨 Subscribed to Montra Liquidity Radar.\n\nUse /alerts to manage notifications.\n/summary — recent activity\n/latest — recent launches\n/stats — tracker stats\n/stop — unsubscribe");
+  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /index to inspect basket status.\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
  } else if(cmd==="/stop"){
   await unsubscribe(id);
-  await sendMessage(id,"Unsubscribed. Send /start to rejoin.");
+  await sendMessage(id,"You are unsubscribed from ELIX alerts. Your anonymous usage record is retained for aggregate bot statistics. Send /start to subscribe again.");
  } else if(cmd==="/alerts"&&parts.length===3){
   const kind=parts[1],value=parts[2].toLowerCase();
   if((kind!=="launches"&&kind!=="liquidity")||(value!=="on"&&value!=="off")){
@@ -47,19 +54,25 @@ export async function handleTelegramUpdate(update:any){
    await sendMessage(id,"✅ "+kind+" alerts turned "+value+".");
   }
  } else if(cmd==="/alerts"){
-  await sendMessage(id,"🔔 Alert controls\n/alerts launches on — new launches + initial seed\n/alerts launches off — mute launch alerts\n/alerts liquidity on — added-liquidity alerts\n/alerts liquidity off — mute added-liquidity alerts");
+  await sendMessage(id,"🔔 <b>ELIX alert controls</b>\n/alerts launches on — new launches + initial seed\n/alerts launches off — mute launch alerts\n/alerts liquidity on — added-liquidity alerts\n/alerts liquidity off — mute added-liquidity alerts");
+ } else if(cmd==="/index"||cmd==="/basket"){
+  await sendMessage(id,formatIndex());
+ } else if(cmd==="/methodology"){
+  await sendMessage(id,"📐 <b>ELIX basket methodology</b>\n\nThe proposed index screens Elysium ecosystem assets using observable liquidity, trading activity, holder activity and ecosystem relevance. The initial target is a transparent fixed basket with published weights totaling 100%.\n\nConstituents and weights will only be called live after the Montra Composite is actually created and verified. No automatic rebalancing is claimed.");
+ } else if(cmd==="/performance"){
+  await sendMessage(id,basketStatus()==="CONFIGURED"?"📊 Basket configuration is present, but verified Composite NAV and historical performance are not yet connected. We will not invent returns.":"📊 ELIX performance tracking starts after the Montra Composite is published and a reliable price/NAV source is connected. No returns are being fabricated.");
  } else if(cmd==="/latest"){
   const rows=(await launches()).slice(0,8);
   await sendMessage(id,rows.length?rows.map((x,i)=>(i+1)+". "+esc(x.name)+" ($"+esc(x.symbol)+")\n<code>"+esc(x.token)+"</code>").join("\n\n"):"No launches recorded yet.");
  } else if(cmd==="/summary"){
   const s=await counts(),rows=(await launches()).slice(0,5);
-  await sendMessage(id,"📊 <b>Radar summary</b>\nTracked launches: "+s.launches+"\nSubscribers: "+s.subscribers+"\n\n<b>Latest launches</b>\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+esc(x.name)+" ($"+esc(x.symbol)+")").join("\n"):"No launches yet."));
+  await sendMessage(id,"📊 <b>ELIX network summary</b>\nTracked launches: "+s.launches+"\nActive subscribers: "+s.subscribers+"\n\n<b>Latest launches</b>\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+esc(x.name)+" ($"+esc(x.symbol)+")").join("\n"):"No launches yet."));
  } else if(cmd==="/stats"){
   const s=await counts();
-  await sendMessage(id,"📡 Montra Liquidity Radar\nLaunches tracked: "+s.launches+"\nPrivate subscribers: "+s.subscribers);
+  await sendMessage(id,"📡 <b>ELIX usage</b>\nUnique chats seen: "+s.users+"\nActive in last 30 days: "+s.active30d+"\nCurrently subscribed: "+s.subscribers+"\nLaunches tracked: "+s.launches);
  } else if(cmd==="/help"){
-  await sendMessage(id,"/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/summary — recent activity\n/latest — recent launches\n/stats — tracker stats\n/help — commands");
+  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/index — basket and publication status\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
  } else if(cmd==="/broadcast_test"&&admins.has(String(m.from?.id))){
-  await sendMessage(id,"✅ Telegram bot webhook is online.");
+  await sendMessage(id,"✅ ELIX Telegram webhook is online.");
  }
 }
