@@ -19,10 +19,10 @@ export function proxyRequestUrl(path) {
 
 const LIMIT = 100;
 const PAGES = 3;
-const LAUNCH_PREFILTER = 25;
-const DIRECTORY_PREFILTER = 50;
-const ENRICH_LIMIT = 75;
-const CONCURRENCY = 2;
+const LAUNCH_PREFILTER = 20;
+const DIRECTORY_PREFILTER = 25;
+const ENRICH_LIMIT = 45;
+const CONCURRENCY = 3;
 
 export function toNumber(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -205,7 +205,7 @@ async function getJson(path, attempt = 0) {
     },
     signal: AbortSignal.timeout(20000),
   });
-  if ((response.status === 429 || response.status === 503) && attempt < 4) {
+  if ((response.status === 429 && attempt < 3) || (response.status === 503 && attempt < 1)) {
     const header = Number(response.headers.get("retry-after"));
     const wait = Number.isFinite(header) && header > 0 ? header : 2 ** attempt;
     await new Promise((resolve) => setTimeout(resolve, Math.min(30000, wait * 1000)));
