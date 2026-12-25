@@ -27,7 +27,7 @@ test("partial endpoint failures remain visible and do not masquerade as complete
 
 test("complete endpoint fetches are not described as basket qualification", () => {
   const row = evidenceRow(
-    { address: "0xdef", symbol: "DEF" },
+    { address: "0xdef", symbol: "DEF", sources: ["montra_launch"] },
     { detail: { data: {} }, liquidity: { data: {} }, holders: { data: {} } },
   );
   assert.equal(row.evidenceStatus, "COMPLETE_FETCH");
