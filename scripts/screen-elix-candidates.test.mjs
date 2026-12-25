@@ -93,10 +93,15 @@ test("preliminary eligibility applies every published hard gate", () => {
       directoryDepthUsd: 12000, volume24hUsd: 15000, holders: 1200,
       top10Pct: 25, traders1h: 4, lpActive: true, activeLiquidityPositions: 3,
     },
+    {
+      launchedAt: null, graduationStage: "graduated",
+      directoryDepthUsd: 20000, volume24hUsd: 15000, holders: 1200,
+      top10Pct: 25, traders1h: 4, lpActive: true, activeLiquidityPositions: 3,
+    },
   ];
   const result = applyHardGates(rows, now);
   assert.equal(result.thresholds.minimumAgeDays, 21);
   assert.equal(rows[0].preliminaryEligible, true);
   assert.equal(rows[1].preliminaryEligible, false);
-  assert.deepEqual(rows[1].gateFailures, ["liquidity"]);
+  assert.deepEqual(rows[1].gateFailures, ["liquidity"]);\n  assert.equal(rows[2].gates.age, false);\n  assert.equal(rows[2].gateFailures.includes("age"), true);
 });
