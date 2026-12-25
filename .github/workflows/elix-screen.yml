@@ -1,0 +1,30 @@
+name: ELIX candidate screening
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out ELIX branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/elix-index-foundation
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Collect Montra candidate evidence
+        run: node scripts/screen-elix-candidates.mjs
+      - name: Upload timestamped evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: elix-candidate-evidence-${{ github.run_id }}
+          path: data/elix-candidates-*.json
+          if-no-files-found: error
+          retention-days: 30
