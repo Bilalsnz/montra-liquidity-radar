@@ -306,6 +306,7 @@ async function main() {
       : null;
   }
   addScreeningScores(candidates);
+  const gateReport = applyHardGates(candidates, collectedAt);
   const ranked = [...candidates].sort((a, b) => (b.scores?.overall ?? -1) - (a.scores?.overall ?? -1));
   const complete = candidates.filter((row) => row.evidenceStatus === "COMPLETE_FETCH").length;
 
@@ -330,6 +331,8 @@ async function main() {
       shortlistSize: candidates.length,
       completeEvidenceFetches: complete,
       hypeUsd,
+      gates: gateReport.thresholds,
+      preliminaryEligibleCount: candidates.filter((row) => row.preliminaryEligible).length,
       scoring: {
         formula: "40% directory HYPE depth (USD-converted), 30% market activity, 30% holder quality",
         activity: "60% 24h USD volume percentile + 40% 1h trader-count percentile",
@@ -355,6 +358,7 @@ async function main() {
       `holders=${row.holders ?? "n/a"}`,
       `top10=${row.top10Pct ?? "n/a"}`,
       `score=${row.scores?.overall ?? "not-scored"}`,
+      row.preliminaryEligible ? "ELIGIBLE" : `gates-failed=${row.gateFailures.join(",")}`,
       row.evidenceStatus,
     ].join(" | "));
   }
