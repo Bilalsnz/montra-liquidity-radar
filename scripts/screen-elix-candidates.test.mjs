@@ -34,3 +34,13 @@ test("complete endpoint fetches are not described as basket qualification", () =
   assert.equal(row.screeningNote.includes("Not a qualification score"), true);
   assert.equal(row.rawEvidence.liquidity !== null, true);
 });
+
+test("directory-only assets explicitly disclose unsupported holder and liquidity routes", () => {
+  const row = evidenceRow(
+    { address: "0x123", symbol: "EXT", sources: ["elysium_directory"] },
+    { detail: { data: { pools: [] } } },
+  );
+  assert.equal(row.evidenceStatus, "PARTIAL_OR_INCOMPLETE");
+  assert.equal(row.missingEvidence.includes("liquidity_endpoint_not_available_for_directory_asset"), true);
+  assert.equal(row.missingEvidence.includes("holders_endpoint_not_available_for_directory_asset"), true);
+});
