@@ -164,6 +164,38 @@ export function addScreeningScores(rows) {
   return rows;
 }
 
+export function applyHardGates(rows, collectedAt) {
+  const now = Date.parse(collectedAt);
+  const thresholds = {
+    minimumAgeDays: 21,
+    minimumDepthUsd: 15000,
+    minimumVolume24hUsd: 10000,
+    minimumHolders: 100,
+    maximumTop10Pct: 35,
+    minimumTraders1h: 2,
+  };
+  for (const row of rows) {
+    const ageDays = Number.isFinite(Number(row.launchedAt))
+      ? (now - Number(row.launchedAt)) / 86400000
+      : null;
+    row.ageDays = ageDays == null ? null : Number(ageDays.toFixed(1));
+    row.gates = {
+      age: ageDays != null && ageDays >= thresholds.minimumAgeDays,
+      graduated: row.graduationStage === "graduated",
+      liquidity: row.directoryDepthUsd != null && row.directoryDepthUsd >= thresholds.minimumDepthUsd,
+      volume: row.volume24hUsd != null && row.volume24hUsd >= thresholds.minimumVolume24hUsd,
+      holders: row.holders != null && row.holders >= thresholds.minimumHolders,
+      concentration: row.top10Pct != null && row.top10Pct <= thresholds.maximumTop10Pct,
+      recentActivity: row.traders1h != null && row.traders1h >= thresholds.minimumTraders1h,
+      lpActive: row.lpActive === true,
+      activePosition: row.activeLiquidityPositions != null && row.activeLiquidityPositions > 0,
+    };
+    row.gateFailures = Object.entries(row.gates).filter(([, pass]) => !pass).map(([name]) => name);
+    row.preliminaryEligible = row.gateFailures.length === 0;
+  }
+  return { rows, thresholds };
+}
+
 async function getJson(path, attempt = 0) {
   const response = await fetch(proxyRequestUrl(path), {
     headers: {
