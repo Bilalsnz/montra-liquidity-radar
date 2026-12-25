@@ -41,7 +41,7 @@ export async function handleTelegramUpdate(update:any){
  const cmd=parts[0].split("@")[0].toLowerCase();
  if(cmd==="/start"){
   await subscribe(id);
-  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /index to inspect basket status.\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
+  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /index to inspect basket status.\n/status — monitor worker health\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
  } else if(cmd==="/stop"){
   await unsubscribe(id);
   await sendMessage(id,"You are unsubscribed from ELIX alerts. Your anonymous usage record is retained for aggregate bot statistics. Send /start to subscribe again.");
@@ -55,6 +55,13 @@ export async function handleTelegramUpdate(update:any){
   }
  } else if(cmd==="/alerts"){
   await sendMessage(id,"🔔 <b>ELIX alert controls</b>\n/alerts launches on — new launches + initial seed\n/alerts launches off — mute launch alerts\n/alerts liquidity on — added-liquidity alerts\n/alerts liquidity off — mute added-liquidity alerts");
+ } else if(cmd==="/status"){
+  const heartbeat=await state("worker_heartbeat");
+  const lastError=await state("worker_last_error");
+  const stamp=heartbeat?Number(heartbeat):NaN;
+  const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
+  const online=age!==null&&age<120;
+  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+(lastError?"\\nLast scan error: <code>"+esc(lastError)+"</code>":"\\nLast scan error: none recorded"));
  } else if(cmd==="/index"||cmd==="/basket"){
   await sendMessage(id,formatIndex());
  } else if(cmd==="/methodology"){
