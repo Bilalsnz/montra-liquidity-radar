@@ -22,7 +22,7 @@ The initial recipe should be deliberately small (target 4–6 assets, never more
 
 ## 3. Candidate universe and evidence
 
-Use Montra Launch Elysium's public, read-only indexer as the primary source for Montra-launched tokens:
+Use the public Montra read-only indexer through the Montra Radar proxy (`MONTRA_API_PROXY`, default `https://montra-radar.vercel.app/api/montra`). The proxy routes requests to Montra's API upstream and fallback host, avoiding direct GitHub-runner requests that can be blocked at the Montra edge. Primary routes:
 - Token cards: `GET https://montralaunch.com/api/api/tokens?sort=volume&limit=100`
 - Full token record: `GET https://montralaunch.com/api/api/tokens/{token}`
 - Pool liquidity history: `GET https://montralaunch.com/api/api/tokens/{token}/liquidity`
@@ -35,12 +35,12 @@ The API's volume figures are pool-side quote volume and exclude the hook fee. Th
 
 ## 4. Proposed screening rules (initial research thresholds)
 
-These are proposed ELIX eligibility rules, not Montra rules:
+These are ELIX research eligibility gates, not Montra rules:
 - Elysium token with a verified contract address and readable ERC-20 metadata.
-- At least 30 days since launch, to avoid selecting only fresh launch volatility.
-- At least $25,000 of currently verifiable pool liquidity, with the liquidity source and timestamp recorded.
+- At least 21 days since launch, with a graduated pool and active liquidity positions. This is an early-ecosystem maturity floor, not a guarantee of safety.
+- At least $15,000 of current HYPE-denominated directory depth converted to USD using the HYPE quote captured in the same snapshot; retain the raw HYPE depth and timestamp.
 - At least $10,000 of 24-hour dollar volume on a current, priceable quote route.
-- At least 100 holders and evidence of recurring trades rather than one isolated print.
+- At least 100 holders, top-10 concentration no higher than 35%, and at least two distinct traders in the preceding hour.
 - Exclude unofficial tokens impersonating MONTRA, obvious duplicate/meme ticker impersonations, tokens with stale/unpriced quotes, and assets whose transfer behaviour is not compatible with exact-amount ERC-20 transfers.
 - Review holder concentration, creator concentration, pool depth, quote-asset route, issuer controls and freeze/pause/upgrade risk before approval.
 
@@ -48,12 +48,12 @@ Thresholds should be reviewed against the live distribution before final selecti
 
 ## 5. Proposed scoring model
 
-For assets that pass every hard gate, rank by a transparent 100-point score:
-- 35 points: current pool liquidity (log-scaled; measured in USD, source timestamp required).
-- 30 points: 30-day activity consistency, using daily volume/trade data rather than a single 24-hour snapshot.
-- 20 points: holder breadth and concentration (reward breadth; penalize extreme top-holder concentration).
-- 10 points: market maturity (age and continuity of trading).
-- 5 points: ecosystem relevance, supported by verifiable project/product evidence.
+For Montra Launch assets with complete evidence, the collector calculates a relative 100-point screening score within the fetched candidate sample:
+- 40 points: current directory HYPE depth converted to USD (percentile rank).
+- 30 points: market activity (60% 24-hour USD volume percentile, 40% one-hour trader-count percentile).
+- 30 points: holder quality (50% holder-count percentile, 50% inverse top-10 concentration percentile).
+
+Directory-only assets are retained with their raw pool depth and swap evidence, but are not given an overall score until comparable volume and holder evidence is available. The score is a relative shortlist ranking, not a universal safety rating.
 
 The score is a screening aid, not a prediction or investment recommendation. Publish the raw metrics beside the score. Do not use 24-hour price change as a positive score input; that would encourage momentum chasing.
 
