@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addScreeningScores, evidenceRow, proxyRequestUrl, toNumber, unwrapList } from "./screen-elix-candidates.mjs";
+import { addScreeningScores, applyHardGates, evidenceRow, proxyRequestUrl, toNumber, unwrapList } from "./screen-elix-candidates.mjs";
 
 test("numeric conversion rejects missing and non-finite values", () => {
   assert.equal(toNumber("12.5"), 12.5);
@@ -77,4 +77,26 @@ test("relative score is computed only when all three evidence groups exist", () 
   assert.equal(rows[0].scores.overall, 0);
   assert.equal(rows[1].scores.overall, 100);
   assert.equal(rows[2].scores, null);
+});
+
+test("preliminary eligibility applies every published hard gate", () => {
+  const now = "2026-12-25T22:00:00.000Z";
+  const recentLaunch = Date.parse("2026-11-20T22:00:00.000Z");
+  const rows = [
+    {
+      launchedAt: recentLaunch, graduationStage: "graduated",
+      directoryDepthUsd: 20000, volume24hUsd: 15000, holders: 1200,
+      top10Pct: 25, traders1h: 4, lpActive: true, activeLiquidityPositions: 3,
+    },
+    {
+      launchedAt: recentLaunch, graduationStage: "graduated",
+      directoryDepthUsd: 12000, volume24hUsd: 15000, holders: 1200,
+      top10Pct: 25, traders1h: 4, lpActive: true, activeLiquidityPositions: 3,
+    },
+  ];
+  const result = applyHardGates(rows, now);
+  assert.equal(result.thresholds.minimumAgeDays, 21);
+  assert.equal(rows[0].preliminaryEligible, true);
+  assert.equal(rows[1].preliminaryEligible, false);
+  assert.deepEqual(rows[1].gateFailures, ["liquidity"]);
 });
