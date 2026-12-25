@@ -2,6 +2,8 @@ name: ELIX candidate screening
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * *'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
