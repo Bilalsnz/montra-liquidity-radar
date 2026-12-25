@@ -103,5 +103,7 @@ test("preliminary eligibility applies every published hard gate", () => {
   assert.equal(result.thresholds.minimumAgeDays, 21);
   assert.equal(rows[0].preliminaryEligible, true);
   assert.equal(rows[1].preliminaryEligible, false);
-  assert.deepEqual(rows[1].gateFailures, ["liquidity"]);\n  assert.equal(rows[2].gates.age, false);\n  assert.equal(rows[2].gateFailures.includes("age"), true);
+  assert.deepEqual(rows[1].gateFailures, ["liquidity"]); 
+  assert.equal(rows[2].gates.age, false); 
+  assert.equal(rows[2].gateFailures.includes("age"), true);
 });
