@@ -52,7 +52,7 @@ export function evidenceRow(token, evidence = {}) {
     launchedAt: token.launchedAt ?? null,
     lastTradeAt: token.lastTradeAt ?? null,
     change24hPct: toNumber(token.change24hPct),
-    directoryLiquidityHint: token.liquidity ?? token.hypeLiquidity ?? token.liquidityUsd ?? null,
+    directoryLiquidityHint: token.directoryCard?.liquidity ?? token.directoryCard?.hypeLiquidity ?? token.directoryCard?.liquidityUsd ?? token.directoryCard?.hypeLiquidityUsd ?? token.liquidity ?? token.hypeLiquidity ?? token.liquidityUsd ?? null,
     poolSummary: detailObject.pool ?? detailObject.pools ?? null,
     statsSummary: detailObject.stats ?? null,
     rawEvidence: {
