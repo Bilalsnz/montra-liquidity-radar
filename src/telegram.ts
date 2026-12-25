@@ -61,7 +61,7 @@ export async function handleTelegramUpdate(update:any){
   const stamp=heartbeat?Number(heartbeat):NaN;
   const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
   const online=age!==null&&age<120;
-  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+(lastError?"\\nLast scan error: <code>"+esc(lastError)+"</code>":"\\nLast scan error: none recorded"));
+  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+(lastError?"\nLast scan error: <code>"+esc(lastError)+"</code>":"\nLast scan error: none recorded"));
  } else if(cmd==="/index"||cmd==="/basket"){
   await sendMessage(id,formatIndex());
  } else if(cmd==="/methodology"){
