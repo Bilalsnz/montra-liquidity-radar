@@ -1,4 +1,4 @@
-import {counts,launches,subscribe,subscribers,unsubscribe,setAlertPreference,trackUser} from "./db.js";
+import {counts,launches,subscribe,subscribers,unsubscribe,setAlertPreference,trackUser,state} from "./db.js";
 import {basketAssets,basketStatus} from "./elix.js";
 const token=process.env.TELEGRAM_BOT_TOKEN;
 if(!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
@@ -71,7 +71,7 @@ export async function handleTelegramUpdate(update:any){
   const s=await counts();
   await sendMessage(id,"📡 <b>ELIX usage</b>\nUnique chats seen: "+s.users+"\nActive in last 30 days: "+s.active30d+"\nCurrently subscribed: "+s.subscribers+"\nLaunches tracked: "+s.launches);
  } else if(cmd==="/help"){
-  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/index — basket and publication status\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
+  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/index — basket and publication status\n/status — monitor worker health\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
  } else if(cmd==="/broadcast_test"&&admins.has(String(m.from?.id))){
   await sendMessage(id,"✅ ELIX Telegram webhook is online.");
  }
