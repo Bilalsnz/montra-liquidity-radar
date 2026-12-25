@@ -7,7 +7,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const API_PROXY_URL = process.env.MONTRA_API_PROXY || "https://montra-radar.vercel.app/api/montra";\n\nexport function proxyRequestUrl(path) {\n  const [route, queryString = ""] = path.split("?");\n  const url = new URL(API_PROXY_URL);\n  url.searchParams.set("path", "/api" + route);\n  for (const [key, value] of new URLSearchParams(queryString)) url.searchParams.set(key, value);\n  return url.toString();\n}
+export const API_PROXY_URL = process.env.MONTRA_API_PROXY || "https://montra-radar.vercel.app/api/montra";
+
+export function proxyRequestUrl(path) {
+  const [route, queryString = ""] = path.split("?");
+  const url = new URL(API_PROXY_URL);
+  url.searchParams.set("path", "/api" + route);
+  for (const [key, value] of new URLSearchParams(queryString)) url.searchParams.set(key, value);
+  return url.toString();
+}
 const LIMIT = 100;
 const PAGES = 3;
 const ENRICH_LIMIT = 25;
