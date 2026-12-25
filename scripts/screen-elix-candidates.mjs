@@ -7,7 +7,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const API_BASE = process.env.MONTRA_API_BASE || "https://montralaunch.com/api/api";
+export const API_PROXY_URL = process.env.MONTRA_API_PROXY || "https://montra-radar.vercel.app/api/montra";\n\nexport function proxyRequestUrl(path) {\n  const [route, queryString = ""] = path.split("?");\n  const url = new URL(API_PROXY_URL);\n  url.searchParams.set("path", "/api" + route);\n  for (const [key, value] of new URLSearchParams(queryString)) url.searchParams.set(key, value);\n  return url.toString();\n}
 const LIMIT = 100;
 const PAGES = 3;
 const ENRICH_LIMIT = 25;
@@ -70,7 +70,7 @@ export function evidenceRow(token, evidence = {}) {
 }
 
 async function getJson(path, attempt = 0) {
-  const response = await fetch(API_BASE + path, {
+  const response = await fetch(proxyRequestUrl(path), {
     headers: {
       accept: "application/json",
       "user-agent": "Mozilla/5.0 (compatible; ELIX-research/2.1; +https://github.com/Bilalsnz/montra-liquidity-radar)",
@@ -201,7 +201,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, JSON.stringify({
       schemaVersion: 1, collectedAt, status: "API_COLLECTION_FAILED",
-      apiBase: API_BASE, error: String(error),
+      apiProxy: API_PROXY_URL, error: String(error),
       note: "No candidate snapshot was produced. Do not treat this diagnostic as market evidence.",
     }, null, 2) + "\n");
     console.error("[ELIX screening failed]", error);
