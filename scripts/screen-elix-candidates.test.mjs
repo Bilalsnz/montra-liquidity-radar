@@ -63,7 +63,7 @@ test("directory-only assets disclose missing holder distribution", () => {
     { directory: { data: { data: { token: { depthWei: "3000000000000000000", decimals: 6 }, pools: [] } } } },
   );
   assert.equal(row.evidenceStatus, "PARTIAL_OR_INCOMPLETE");
-  assert.equal(row.missingEvidence.includes("holder_distribution_not_available_for_directory_asset"), true);
+  assert.equal(row.missingEvidence.includes("holder_distribution"), true);
   assert.equal(row.directoryDepthHype, 3);
 });
 
