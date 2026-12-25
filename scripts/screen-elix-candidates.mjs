@@ -65,8 +65,8 @@ export function evidenceRow(token, evidence = {}) {
   const missing = [];
   if (isLaunchToken && (!evidence.detail || evidence.detail.error)) missing.push("launch_detail");
   if (!evidence.directory || evidence.directory.error) missing.push("directory_depth");
-  if (isLaunchToken && (!evidence.liquidity || evidence.liquidity.error)) missing.push("liquidity_history");
-  if (holderMissing) missing.push("holder_distribution_not_available_for_directory_asset");
+  if (!evidence.liquidity || evidence.liquidity.error) missing.push("liquidity_history");
+  if (holderMissing) missing.push("holder_distribution");
   return {
     address: token.address,
     name: token.name ?? directoryToken.name ?? null,
