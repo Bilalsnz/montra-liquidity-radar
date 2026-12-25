@@ -1,6 +1,6 @@
 import { defineChain, http, createPublicClient, parseAbiItem, fallback } from "viem";
 
-const rpcUrls = (process.env.RPC_URLS ?? process.env.RPC_URL ?? "https://rpc.elysium.kinetiq.xyz,https://montralaunch.com/api/rpc")
+const rpcUrls = (process.env.RPC_URLS ?? process.env.RPC_URL ?? "https://rpc.montraxyz.com,https://montralaunch.com/api/rpc")
   .split(",")
   .map((url) => url.trim())
   .filter(Boolean);
