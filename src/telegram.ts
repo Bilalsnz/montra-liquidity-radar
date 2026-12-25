@@ -1,4 +1,4 @@
-import {counts,launches,subscribe,subscribers,unsubscribe,setAlertPreference,trackUser,state} from "./db.js";
+import {counts,launches,subscribe,subscribers,unsubscribe,forgetUser,setAlertPreference,trackUser,state} from "./db.js";
 import {basketAssets,basketStatus} from "./elix.js";
 const token=process.env.TELEGRAM_BOT_TOKEN;
 if(!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
@@ -41,10 +41,10 @@ export async function handleTelegramUpdate(update:any){
  const cmd=parts[0].split("@")[0].toLowerCase();
  if(cmd==="/start"){
   await subscribe(id);
-  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /index to inspect basket status.\n/status — monitor worker health\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
+  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /index to inspect basket status.\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
  } else if(cmd==="/stop"){
   await unsubscribe(id);
-  await sendMessage(id,"You are unsubscribed from ELIX alerts. Your anonymous usage record is retained for aggregate bot statistics. Send /start to subscribe again.");
+  await sendMessage(id,"You are unsubscribed from ELIX alerts. Your Telegram chat ID remains in a usage record so aggregate unique-chat statistics stay accurate; message text is not stored. Send /start to subscribe again.");
  } else if(cmd==="/alerts"&&parts.length===3){
   const kind=parts[1],value=parts[2].toLowerCase();
   if((kind!=="launches"&&kind!=="liquidity")||(value!=="on"&&value!=="off")){
@@ -55,6 +55,9 @@ export async function handleTelegramUpdate(update:any){
   }
  } else if(cmd==="/alerts"){
   await sendMessage(id,"🔔 <b>ELIX alert controls</b>\n/alerts launches on — new launches + initial seed\n/alerts launches off — mute launch alerts\n/alerts liquidity on — added-liquidity alerts\n/alerts liquidity off — mute added-liquidity alerts");
+ } else if(cmd==="/forgetme"){
+  await forgetUser(id);
+  await sendMessage(id,"Your ELIX subscription and usage record have been deleted. Send /start if you want to use the bot again.");
  } else if(cmd==="/status"){
   const heartbeat=await state("worker_heartbeat");
   const lastError=await state("worker_last_error");
@@ -78,7 +81,7 @@ export async function handleTelegramUpdate(update:any){
   const s=await counts();
   await sendMessage(id,"📡 <b>ELIX usage</b>\nUnique chats seen: "+s.users+"\nActive in last 30 days: "+s.active30d+"\nCurrently subscribed: "+s.subscribers+"\nLaunches tracked: "+s.launches);
  } else if(cmd==="/help"){
-  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/index — basket and publication status\n/status — monitor worker health\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
+  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/index — basket and publication status\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
  } else if(cmd==="/broadcast_test"&&admins.has(String(m.from?.id))){
   await sendMessage(id,"✅ ELIX Telegram webhook is online.");
  }
