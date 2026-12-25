@@ -125,8 +125,15 @@ async function main() {
     const pageCount = toNumber(payload?.pages ?? payload?.data?.pages);
     if (!pageTokens.length || (pageCount && page >= pageCount)) break;
   }
-  const directoryPayload = await getJson("/directory/deepest?limit=50");
-  const directoryCards = unwrapList(directoryPayload, ["tokens", "items", "results"]);
+  let directoryCards = [];
+  let directoryFetchError = null;
+  try {
+    const directoryPayload = await getJson("/directory/deepest?limit=50");
+    directoryCards = unwrapList(directoryPayload, ["tokens", "items", "results"]);
+  } catch (error) {
+    directoryFetchError = String(error);
+    console.warn("[ELIX] Wider Elysium directory unavailable; continuing with Montra Launch token cards:", directoryFetchError);
+  }
 
   const byAddress = new Map();
   for (const card of launchCards.filter((x) => x?.address)) {
@@ -181,7 +188,8 @@ async function main() {
       holdersRoute: "/api/tokens/{token}/holders?limit=20",
       launchPagesRead: pagesRead,
       launchCardsSeen: launchCards.length,
-      directoryCardsSeen: directoryCards.length,\n      directoryFetchError,
+      directoryCardsSeen: directoryCards.length,
+      directoryFetchError,\n      directoryFetchError,
       uniqueAssetsSeen: byAddress.size,
       shortlistSize: candidates.length,
       completeEvidenceFetches: complete,
