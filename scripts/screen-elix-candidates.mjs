@@ -63,7 +63,7 @@ export function evidenceRow(token, evidence = {}) {
   const liquidityData = evidence.liquidity?.data?.data ?? evidence.liquidity?.data ?? {};
   const holderMissing = !evidence.holders || evidence.holders.error;
   const missing = [];
-  if (isLaunchToken && (!evidence.detail || evidence.detail.error)) missing.push("launch_detail");
+  if (!evidence.detail || evidence.detail.error) missing.push("market_detail");
   if (!evidence.directory || evidence.directory.error) missing.push("directory_depth");
   if (!evidence.liquidity || evidence.liquidity.error) missing.push("liquidity_history");
   if (holderMissing) missing.push("holder_distribution");
@@ -130,7 +130,6 @@ function percentileRanks(rows, valueOf) {
 
 export function addScreeningScores(rows) {
   const eligible = rows.filter((r) =>
-    r.sources.includes("montra_launch") &&
     r.directoryDepthUsd != null &&
     r.volume24hUsd != null &&
     r.traders1h != null &&
@@ -284,11 +283,9 @@ async function main() {
     const address = encodeURIComponent(token.address);
     const endpoints = [
       ["directory", `/directory/tokens/${address}`],
+      ["detail", `/tokens/${address}`],
       ["liquidity", `/tokens/${address}/liquidity`],
       ["holders", `/tokens/${address}/holders?limit=20`],
-      ...(token.sources.includes("montra_launch")
-        ? [["detail", `/tokens/${address}`]]
-        : []),
     ];
     const pairs = await Promise.all(endpoints.map(async ([key, path]) => {
       try { return [key, { data: await getJson(path) }]; }
