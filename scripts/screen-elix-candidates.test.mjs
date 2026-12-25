@@ -19,7 +19,7 @@ test("partial endpoint failures remain visible and do not masquerade as complete
     { address: "0xabc", symbol: "ABC", volume24hUsd: "100", sources: ["montra_launch"] },
     { detail: { data: {} }, liquidity: { error: "HTTP 503" }, holders: { data: {} } },
   );
-  assert.equal(row.evidenceStatus, "INCOMPLETE");
+  assert.equal(row.evidenceStatus, "PARTIAL_OR_INCOMPLETE");
   assert.deepEqual(row.missingEvidence, ["liquidity"]);
   assert.equal(row.fetchErrors.liquidity, "HTTP 503");
   assert.equal(row.volume24hUsd, 100);
@@ -31,6 +31,16 @@ test("complete endpoint fetches are not described as basket qualification", () =
     { detail: { data: {} }, liquidity: { data: {} }, holders: { data: {} } },
   );
   assert.equal(row.evidenceStatus, "COMPLETE_FETCH");
-  assert.equal(row.screeningNote.includes("Not a qualification score"), true);
+  assert.equal(row.screeningNote.includes("No eligibility score"), true);
   assert.equal(row.rawEvidence.liquidity !== null, true);
+});
+
+test("directory-only assets explicitly disclose unsupported holder and liquidity routes", () => {
+  const row = evidenceRow(
+    { address: "0x123", symbol: "EXT", sources: ["elysium_directory"] },
+    { detail: { data: { pools: [] } } },
+  );
+  assert.equal(row.evidenceStatus, "PARTIAL_OR_INCOMPLETE");
+  assert.equal(row.missingEvidence.includes("liquidity_endpoint_not_available_for_directory_asset"), true);
+  assert.equal(row.missingEvidence.includes("holders_endpoint_not_available_for_directory_asset"), true);
 });
