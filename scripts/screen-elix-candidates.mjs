@@ -153,7 +153,7 @@ async function main() {
 
   const output = resolve(process.cwd(), `data/elix-candidates-${collectedAt.slice(0, 10)}.json`);
   await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, JSON.stringify(result, null, 2) + "\\n");
+  await writeFile(output, JSON.stringify(result, null, 2) + "\n");
   console.log(`Saved ${candidates.length} candidate records (${complete} complete endpoint fetches) to ${output}`);
   for (const row of candidates) {
     console.log([
