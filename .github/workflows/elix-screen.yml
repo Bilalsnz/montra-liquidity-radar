@@ -2,8 +2,15 @@ name: ELIX candidate screening
 
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "scripts/screen-elix-candidates.mjs"
+      - "scripts/screen-elix-candidates.test.mjs"
+      - ".github/workflows/elix-screen.yml"
   push:
     branches:
+      - main
       - feat/elix-index-foundation
     paths:
       - "scripts/screen-elix-candidates.mjs"
@@ -18,10 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check out ELIX branch
+      - name: Check out triggering commit
         uses: actions/checkout@v4
         with:
-          ref: feat/elix-index-foundation
+          ref: ${{ github.sha }}
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
