@@ -19,10 +19,10 @@ export function proxyRequestUrl(path) {
 
 const LIMIT = 100;
 const PAGES = 3;
-const LAUNCH_PREFILTER = 20;
-const DIRECTORY_PREFILTER = 25;
-const ENRICH_LIMIT = 45;
-const CONCURRENCY = 3;
+const LAUNCH_PREFILTER = 12;
+const DIRECTORY_PREFILTER = 13;
+const ENRICH_LIMIT = 25;
+const CONCURRENCY = 2;
 
 export function toNumber(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -284,9 +284,9 @@ async function main() {
     const address = encodeURIComponent(token.address);
     const endpoints = [
       ["directory", `/directory/tokens/${address}`],
-      ["detail", `/tokens/${address}`],
-      ["liquidity", `/tokens/${address}/liquidity`],
-      ["holders", `/tokens/${address}/holders?limit=20`],
+      ...(token.sources.includes("montra_launch")
+        ? [["detail", `/tokens/${address}`], ["liquidity", `/tokens/${address}/liquidity`], ["holders", `/tokens/${address}/holders?limit=20`]]
+        : []),
     ];
     const pairs = await Promise.all(endpoints.map(async ([key, path]) => {
       try { return [key, { data: await getJson(path) }]; }
