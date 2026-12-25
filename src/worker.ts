@@ -1,6 +1,6 @@
 import "dotenv/config";
 import {client} from "./chain.js";
-import {ensureSchema,sql,setState} from "./db.js";
+import {ensureSchema,sql,setState,state} from "./db.js";
 import {runMonitorOnce} from "./monitor.js";
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 let lastHeartbeat=0;
@@ -13,6 +13,7 @@ async function heartbeat(){
 async function main(){
   console.log("[worker] booting",{region:process.env.VERCEL_REGION??"local"});
   await ensureSchema();
+  lastError=(await state("worker_last_error"))??"";
   console.log("[worker] database ready; checking Elysium RPC");
   const id=await client.getChainId();
   if(id!==Number(process.env.CHAIN_ID??99901))throw new Error("Wrong RPC chain ID: "+id);
