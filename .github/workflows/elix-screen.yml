@@ -2,6 +2,8 @@ name: ELIX candidate screening
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * *'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -19,6 +21,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: elix-screen-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   screen:

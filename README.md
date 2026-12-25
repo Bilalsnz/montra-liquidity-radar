@@ -56,7 +56,7 @@ Never commit bot tokens or database credentials.
 
 ## Environment
 Required: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `DATABASE_URL`.
-Optional: `TELEGRAM_ADMIN_IDS`, `ELIX_BASKET_JSON`, `RPC_URLS`, `RPC_URL`, `CHAIN_ID`, `START_BLOCK`, `CONFIRMATIONS`, `BLOCK_RANGE`, `POLL_INTERVAL_MS`, `MONTRA_TOKEN_URL_TEMPLATE`, `ELYSIUM_TX_URL_TEMPLATE`.
+Optional: `TELEGRAM_ADMIN_IDS`, `ELIX_BASKET_JSON`, `MONTRA_API_PROXY` (defaults to the public Montra Radar read-only proxy), `RPC_URLS`, `RPC_URL`, `CHAIN_ID`, `START_BLOCK`, `CONFIRMATIONS`, `BLOCK_RANGE`, `POLL_INTERVAL_MS`, `MONTRA_TOKEN_URL_TEMPLATE`, `ELYSIUM_TX_URL_TEMPLATE`.
 
 ## Official technical references
 - https://montralaunch.com/docs/events

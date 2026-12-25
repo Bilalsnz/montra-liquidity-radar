@@ -171,14 +171,18 @@ async function quoteUsdAndDecimals(token: string, quoteAddress: string): Promise
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 7000);
   try {
-    const response = await fetch("https://montralaunch.com/api/api/tokens/" + token.toLowerCase(), {
+    const proxyUrl = new URL(process.env.MONTRA_API_PROXY || "https://montra-radar.vercel.app/api/montra");
+    proxyUrl.searchParams.set("path", "/api/tokens/" + token.toLowerCase());
+    const response = await fetch(proxyUrl, {
       headers: { accept: "application/json" },
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error("Montra token API returned " + response.status);
-    const card = await response.json() as {
+    if (!response.ok) throw new Error("Montra Radar API proxy returned " + response.status);
+    const envelope = await response.json() as {
+      data?: { quote?: { address?: string; decimals?: number; usd?: string | number | null; usdAt?: number | null } };
       quote?: { address?: string; decimals?: number; usd?: string | number | null; usdAt?: number | null };
     };
+    const card = envelope.data ?? envelope;
     const quote = card.quote;
     if (!quote || quote.address?.toLowerCase() !== quoteAddress.toLowerCase()) {
       throw new Error("Montra quote metadata did not match the on-chain pool");
