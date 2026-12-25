@@ -13,7 +13,7 @@ Independent Elysium ecosystem intelligence: Montra launch/liquidity alerts today
 /start subscribe · /stop unsubscribe · /alerts settings · /index basket status · /methodology selection rules · /performance verified-performance status · /latest recent launches · /summary network activity · /stats aggregate usage · /help commands.
 
 ## Usage analytics
-The database now keeps a minimal `radar_users` record with chat ID and first/last-seen timestamps. `/stats` reports aggregate unique chats seen, chats active in the last 30 days, currently subscribed chats, and launches tracked. It does not expose user IDs or names. A stopped subscriber remains in the aggregate unique-user count.
+The database now keeps a minimal `radar_users` record with chat ID and first/last-seen timestamps. `/stats` reports aggregate unique chats seen, chats active in the last 30 days, currently subscribed chats, and launches tracked. It does not expose user IDs or names. `/stop` removes alert subscriptions but retains the chat ID for aggregate counts; `/forgetme` deletes both the subscription and usage record. Message text is not stored.
 
 Existing subscribers are backfilled into the user table during schema initialization. Counts are only accurate from the point the tracking table is introduced, plus the backfilled current subscribers; users who stopped before this migration cannot be reconstructed if their records were deleted.
 
