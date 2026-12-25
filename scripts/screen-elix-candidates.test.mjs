@@ -16,7 +16,7 @@ test("list extraction handles direct and nested API envelopes", () => {
 
 test("partial endpoint failures remain visible and do not masquerade as complete", () => {
   const row = evidenceRow(
-    { address: "0xabc", symbol: "ABC", volume24hUsd: "100" },
+    { address: "0xabc", symbol: "ABC", volume24hUsd: "100", sources: ["montra_launch"] },
     { detail: { data: {} }, liquidity: { error: "HTTP 503" }, holders: { data: {} } },
   );
   assert.equal(row.evidenceStatus, "INCOMPLETE");
