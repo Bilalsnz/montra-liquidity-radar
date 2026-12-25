@@ -129,19 +129,19 @@ async function main() {
     const key = String(card.address).toLowerCase();
     const previous = byAddress.get(key);
     byAddress.set(key, previous
-      ? { ...card, ...previous, sources: ["montra_launch", "elysium_directory"] }
-      : { ...card, sources: ["elysium_directory"] });
+      ? { ...card, ...previous, directoryCard: card, sources: ["montra_launch", "elysium_directory"] }
+      : { ...card, directoryCard: card, sources: ["elysium_directory"] });
   }
 
   const launchPrefilter = [...byAddress.values()]
     .filter((x) => x.sources.includes("montra_launch") && x.montra !== "unofficial")
     .sort((a, b) => (toNumber(b.volume24hUsd) ?? -1) - (toNumber(a.volume24hUsd) ?? -1))
     .slice(0, 12);
-  const directoryPrefilter = [...byAddress.values()]
-    .filter((x) => x.sources.includes("elysium_directory"))
-    .sort((a, b) => (toNumber(b.liquidityUsd ?? b.hypeLiquidityUsd ?? b.liquidity) ?? -1)
-      - (toNumber(a.liquidityUsd ?? a.hypeLiquidityUsd ?? a.liquidity) ?? -1))
-    .slice(0, 13);
+  // /directory/deepest is already ordered by HYPE liquidity; preserve that order.
+  const directoryPrefilter = [...new Map(directoryCards
+    .filter((x) => x?.address)
+    .map((x) => [String(x.address).toLowerCase(), byAddress.get(String(x.address).toLowerCase())]))
+    .values()].filter(Boolean).slice(0, 13);
   const shortlist = [...new Map([...launchPrefilter, ...directoryPrefilter]
     .map((x) => [String(x.address).toLowerCase(), x])).values()].slice(0, ENRICH_LIMIT);
 
