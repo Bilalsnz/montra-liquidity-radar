@@ -174,8 +174,9 @@ export function applyHardGates(rows, collectedAt) {
     minimumTraders1h: 2,
   };
   for (const row of rows) {
-    const ageDays = Number.isFinite(Number(row.launchedAt))
-      ? (now - Number(row.launchedAt)) / 86400000
+    const launchedAt = toNumber(row.launchedAt);
+    const ageDays = launchedAt != null && launchedAt > 0
+      ? (now - launchedAt) / 86400000
       : null;
     row.ageDays = ageDays == null ? null : Number(ageDays.toFixed(1));
     row.gates = {
