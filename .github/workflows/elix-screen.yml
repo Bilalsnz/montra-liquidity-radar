@@ -30,10 +30,11 @@ jobs:
         run: node --test scripts/screen-elix-candidates.test.mjs
       - name: Collect live Montra candidate evidence
         run: node scripts/screen-elix-candidates.mjs
-      - name: Upload timestamped evidence
+      - name: Upload timestamped evidence or failure diagnostic
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: elix-candidate-evidence-${{ github.run_id }}
           path: data/*.json
-          if: always()\n          if-no-files-found: warn
+          if-no-files-found: warn
           retention-days: 30
