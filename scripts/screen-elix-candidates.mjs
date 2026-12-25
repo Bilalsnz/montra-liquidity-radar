@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Read-only ELIX screening snapshot. The volume-ranked list is only a prefilter;
- * this script does not claim that a candidate qualifies or create a basket.
+ * Read-only ELIX screening snapshot across Montra Launch and the wider
+ * Elysium directory. Shortlists are discovery inputs, not basket decisions.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -28,13 +28,19 @@ export function unwrapList(payload, keys = ["tokens", "items", "results"]) {
 }
 
 export function evidenceRow(token, evidence = {}) {
-  const missing = ["detail", "liquidity", "holders"].filter((key) => evidence[key]?.error || evidence[key] == null);
-  const detail = evidence.detail?.data ?? evidence.detail ?? null;
+  const detail = evidence.detail?.data ?? null;
   const detailObject = detail?.token ?? detail?.data?.token ?? detail?.data ?? detail ?? {};
+  const isLaunchToken = token.sources?.includes("montra_launch");
+  const missing = [];
+  if (!evidence.detail || evidence.detail.error) missing.push("detail");
+  if (isLaunchToken && (!evidence.liquidity || evidence.liquidity.error)) missing.push("liquidity");
+  if (isLaunchToken && (!evidence.holders || evidence.holders.error)) missing.push("holders");
+  if (!isLaunchToken) missing.push("liquidity_endpoint_not_available_for_directory_asset", "holders_endpoint_not_available_for_directory_asset");
   return {
     address: token.address,
     name: token.name ?? null,
     symbol: token.symbol ?? null,
+    sources: token.sources ?? [],
     montra: token.montra ?? null,
     quote: token.quote ?? null,
     priceUsd: toNumber(token.priceUsd),
@@ -46,9 +52,9 @@ export function evidenceRow(token, evidence = {}) {
     launchedAt: token.launchedAt ?? null,
     lastTradeAt: token.lastTradeAt ?? null,
     change24hPct: toNumber(token.change24hPct),
-    poolSummary: detailObject.pool ?? null,
+    directoryLiquidityHint: token.liquidity ?? token.hypeLiquidity ?? token.liquidityUsd ?? null,
+    poolSummary: detailObject.pool ?? detailObject.pools ?? null,
     statsSummary: detailObject.stats ?? null,
-    // Preserve complete endpoint responses. Do not guess field meanings or units.
     rawEvidence: {
       detail: evidence.detail?.data ?? null,
       liquidity: evidence.liquidity?.data ?? null,
@@ -57,15 +63,19 @@ export function evidenceRow(token, evidence = {}) {
     fetchErrors: Object.fromEntries(["detail", "liquidity", "holders"]
       .filter((key) => evidence[key]?.error)
       .map((key) => [key, evidence[key].error])),
-    evidenceStatus: missing.length === 0 ? "COMPLETE_FETCH" : "INCOMPLETE",
+    evidenceStatus: missing.length === 0 ? "COMPLETE_FETCH" : "PARTIAL_OR_INCOMPLETE",
     missingEvidence: missing,
-    screeningNote: "Prefiltered by 24h USD volume only. Not a qualification score or investment recommendation.",
+    screeningNote: "Discovery shortlist only. No eligibility score, token endorsement or investment recommendation.",
   };
 }
 
 async function getJson(path, attempt = 0) {
   const response = await fetch(API_BASE + path, {
-    headers: { accept: "application/json", "user-agent": "ELIX-candidate-screen/2.0" },
+    headers: {
+      accept: "application/json",
+      "user-agent": "Mozilla/5.0 (compatible; ELIX-research/2.1; +https://github.com/Bilalsnz/montra-liquidity-radar)",
+      referer: "https://montralaunch.com/",
+    },
     signal: AbortSignal.timeout(20000),
   });
   if ((response.status === 429 || response.status === 503) && attempt < 4) {
@@ -74,7 +84,10 @@ async function getJson(path, attempt = 0) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(30000, wait * 1000)));
     return getJson(path, attempt + 1);
   }
-  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+  if (!response.ok) {
+    const body = (await response.text()).slice(0, 500);
+    throw new Error(`${path}: HTTP ${response.status}; response=${body || "(empty)"}`);
+  }
   return response.json();
 }
 
@@ -94,33 +107,49 @@ async function mapLimit(items, limit, fn) {
 
 async function main() {
   const collectedAt = new Date().toISOString();
-  const cards = [];
+  const launchCards = [];
   let pagesRead = 0;
   for (let page = 1; page <= PAGES; page += 1) {
     const payload = await getJson(`/tokens?sort=volume&page=${page}&limit=${LIMIT}`);
     const pageTokens = unwrapList(payload);
     pagesRead += 1;
-    cards.push(...pageTokens);
+    launchCards.push(...pageTokens);
     const pageCount = toNumber(payload?.pages ?? payload?.data?.pages);
     if (!pageTokens.length || (pageCount && page >= pageCount)) break;
   }
+  const directoryPayload = await getJson("/directory/deepest?limit=50");
+  const directoryCards = unwrapList(directoryPayload, ["tokens", "items", "results"]);
 
-  const unique = [...new Map(cards
-    .filter((token) => token?.address)
-    .map((token) => [String(token.address).toLowerCase(), token])).values()];
-  const prefilter = unique
-    .filter((token) => token.montra !== "unofficial")
+  const byAddress = new Map();
+  for (const card of launchCards.filter((x) => x?.address)) {
+    const key = String(card.address).toLowerCase();
+    byAddress.set(key, { ...card, sources: ["montra_launch"] });
+  }
+  for (const card of directoryCards.filter((x) => x?.address)) {
+    const key = String(card.address).toLowerCase();
+    const previous = byAddress.get(key);
+    byAddress.set(key, previous
+      ? { ...card, ...previous, sources: ["montra_launch", "elysium_directory"] }
+      : { ...card, sources: ["elysium_directory"] });
+  }
+
+  const launchPrefilter = [...byAddress.values()]
+    .filter((x) => x.sources.includes("montra_launch") && x.montra !== "unofficial")
     .sort((a, b) => (toNumber(b.volume24hUsd) ?? -1) - (toNumber(a.volume24hUsd) ?? -1))
-    .slice(0, ENRICH_LIMIT);
+    .slice(0, 12);
+  const directoryPrefilter = [...byAddress.values()]
+    .filter((x) => x.sources.includes("elysium_directory"))
+    .sort((a, b) => (toNumber(b.liquidityUsd ?? b.hypeLiquidityUsd ?? b.liquidity) ?? -1)
+      - (toNumber(a.liquidityUsd ?? a.hypeLiquidityUsd ?? a.liquidity) ?? -1))
+    .slice(0, 13);
+  const shortlist = [...new Map([...launchPrefilter, ...directoryPrefilter]
+    .map((x) => [String(x.address).toLowerCase(), x])).values()].slice(0, ENRICH_LIMIT);
 
-  const enriched = await mapLimit(prefilter, CONCURRENCY, async (token) => {
+  const enriched = await mapLimit(shortlist, CONCURRENCY, async (token) => {
     const address = encodeURIComponent(token.address);
-    const endpoints = [
-      ["detail", `/tokens/${address}`],
-      ["liquidity", `/tokens/${address}/liquidity`],
-      ["holders", `/tokens/${address}/holders?limit=20`],
-    ];
-    // Independent requests: one endpoint failure must not discard the other evidence.
+    const endpoints = token.sources.includes("montra_launch")
+      ? [["detail", `/tokens/${address}`], ["liquidity", `/tokens/${address}/liquidity`], ["holders", `/tokens/${address}/holders?limit=20`]]
+      : [["detail", `/directory/tokens/${address}`]];
     const pairs = await Promise.all(endpoints.map(async ([key, path]) => {
       try { return [key, { data: await getJson(path) }]; }
       catch (error) { return [key, { error: String(error) }]; }
@@ -128,25 +157,28 @@ async function main() {
     return Object.fromEntries(pairs);
   });
 
-  const candidates = prefilter.map((token, index) => evidenceRow(token, enriched[index]));
+  const candidates = shortlist.map((token, index) => evidenceRow(token, enriched[index]));
   const complete = candidates.filter((row) => row.evidenceStatus === "COMPLETE_FETCH").length;
   const result = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     collectedAt,
     source: "https://montralaunch.com/docs/api",
     network: "Elysium (chainId 99901)",
     method: {
-      tokenRoute: "/api/tokens?sort=volume&page=N&limit=100",
-      detailRoute: "/api/tokens/{token}",
+      launchTokenRoute: "/api/tokens?sort=volume&page=N&limit=100",
+      ecosystemDirectoryRoute: "/api/directory/deepest?limit=50",
+      launchDetailRoute: "/api/tokens/{token}",
+      ecosystemDetailRoute: "/api/directory/tokens/{token}",
       liquidityRoute: "/api/tokens/{token}/liquidity",
       holdersRoute: "/api/tokens/{token}/holders?limit=20",
-      pagesRead,
-      uniqueTokensSeen: unique.length,
-      prefilterLimit: ENRICH_LIMIT,
-      candidatesEnriched: candidates.length,
+      launchPagesRead: pagesRead,
+      launchCardsSeen: launchCards.length,
+      directoryCardsSeen: directoryCards.length,
+      uniqueAssetsSeen: byAddress.size,
+      shortlistSize: candidates.length,
       completeEvidenceFetches: complete,
       qualificationScore: null,
-      note: "The shortlist is selected by 24h USD volume solely to bound API calls. Liquidity and holder responses are preserved verbatim because their exact live response schema and units must be inspected before any scoring. No basket selection is made.",
+      note: "The shortlist combines Montra Launch volume leaders with the wider Elysium directory's deepest-liquidity assets. Directory assets do not expose the same liquidity/holder routes as Montra Launch tokens, so those limitations are explicit. No qualification score or final basket is produced.",
     },
     candidates,
   };
@@ -154,19 +186,25 @@ async function main() {
   const output = resolve(process.cwd(), `data/elix-candidates-${collectedAt.slice(0, 10)}.json`);
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, JSON.stringify(result, null, 2) + "\n");
-  console.log(`Saved ${candidates.length} candidate records (${complete} complete endpoint fetches) to ${output}`);
+  console.log(`Saved ${candidates.length} candidate records (${complete} complete fetches) to ${output}`);
   for (const row of candidates) {
-    console.log([
-      row.symbol ?? "—", row.address,
-      `vol24h=$${row.volume24hUsd ?? "n/a"}`,
-      `holders=${row.holders ?? "n/a"}`,
-      `swaps=${row.swaps ?? "n/a"}`,
-      row.evidenceStatus,
-      row.missingEvidence.length ? `missing=${row.missingEvidence.join(",")}` : "all-endpoints-fetched",
-    ].join(" | "));
+    console.log([row.symbol ?? "—", row.address, `vol24h=$${row.volume24hUsd ?? "n/a"}`,
+      `holders=${row.holders ?? "n/a"}`, row.evidenceStatus,
+      row.missingEvidence.length ? `missing=${row.missingEvidence.join(",")}` : "all-endpoints-fetched"].join(" | "));
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch((error) => { console.error("[ELIX screening failed]", error); process.exitCode = 1; });
+  main().catch(async (error) => {
+    const collectedAt = new Date().toISOString();
+    const output = resolve(process.cwd(), `data/elix-screen-error-${collectedAt.slice(0, 19).replaceAll(":", "-")}.json`);
+    await mkdir(dirname(output), { recursive: true });
+    await writeFile(output, JSON.stringify({
+      schemaVersion: 1, collectedAt, status: "API_COLLECTION_FAILED",
+      apiBase: API_BASE, error: String(error),
+      note: "No candidate snapshot was produced. Do not treat this diagnostic as market evidence.",
+    }, null, 2) + "\n");
+    console.error("[ELIX screening failed]", error);
+    process.exitCode = 1;
+  });
 }
