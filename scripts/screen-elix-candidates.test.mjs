@@ -60,7 +60,7 @@ test("complete launch-token evidence includes holder and directory depth metrics
 test("directory-only assets disclose missing holder distribution", () => {
   const row = evidenceRow(
     { address: "0x123", symbol: "EXT", sources: ["elysium_directory"] },
-    { directory: { data: { data: { token: { depthWei: "3000000000000000000", decimals: 18 }, pools: [] } } } },
+    { directory: { data: { data: { token: { depthWei: "3000000000000000000", decimals: 6 }, pools: [] } } } },
   );
   assert.equal(row.evidenceStatus, "PARTIAL_OR_INCOMPLETE");
   assert.equal(row.missingEvidence.includes("holder_distribution_not_available_for_directory_asset"), true);
