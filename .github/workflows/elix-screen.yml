@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: elix-screen-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   screen:
     runs-on: ubuntu-latest
