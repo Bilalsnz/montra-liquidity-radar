@@ -8,12 +8,13 @@ test("numeric conversion rejects missing and non-finite values", () => {
   assert.equal(toNumber("n/a"), null);
 });
 
-test("proxy request URL preserves API path and query parameters", () => {
+test("direct Montra API URL preserves path and query parameters", () => {
   const url = new URL(proxyRequestUrl("/tokens?sort=volume&page=2&limit=100"));
-  assert.equal(url.pathname, "/api/montra");
-  assert.equal(url.searchParams.get("path"), "/api/tokens");
+  assert.equal(url.origin, "https://api.montraxyz.com");
+  assert.equal(url.pathname, "/api/tokens");
   assert.equal(url.searchParams.get("sort"), "volume");
   assert.equal(url.searchParams.get("page"), "2");
+  assert.equal(url.searchParams.get("limit"), "100");
 });
 
 test("list extraction handles direct and nested API envelopes", () => {
