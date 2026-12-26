@@ -13,7 +13,7 @@ export function proxyRequestUrl(path) {
   const [route, queryString = ""] = path.split("?");
   const url = new URL(API_PROXY_URL);
   if (url.protocol !== "https:") throw new Error("MONTRA_API_ORIGIN must use HTTPS");
-  url.pathname = `/api${route}`;
+  url.pathname = route.startsWith("/api/") ? route : `/api${route}`;
   for (const [key, value] of new URLSearchParams(queryString)) url.searchParams.set(key, value);
   return url.toString();
 }
