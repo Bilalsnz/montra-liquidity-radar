@@ -56,7 +56,10 @@ Never commit bot tokens or database credentials.
 
 ## Environment
 Required: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, `DATABASE_URL`.
-Optional: `TELEGRAM_ADMIN_IDS`, `ELIX_BASKET_JSON`, `MONTRA_API_PROXY` (defaults to the public Montra Radar read-only proxy), `RPC_URLS`, `RPC_URL`, `CHAIN_ID`, `START_BLOCK`, `CONFIRMATIONS`, `BLOCK_RANGE`, `POLL_INTERVAL_MS`, `MONTRA_TOKEN_URL_TEMPLATE`, `ELYSIUM_TX_URL_TEMPLATE`.
+Optional: `TELEGRAM_ADMIN_IDS`, `ELIX_BASKET_JSON`, `MONTRA_API_ORIGIN` (defaults to `https://api.montraxyz.com`; used only by the read-only ELIX candidate-screening workflow), `RPC_URLS`, `RPC_URL`, `CHAIN_ID`, `START_BLOCK`, `CONFIRMATIONS`, `BLOCK_RANGE`, `POLL_INTERVAL_MS`, `MONTRA_TOKEN_URL_TEMPLATE`, `ELYSIUM_TX_URL_TEMPLATE`.
+
+## ELIX candidate screening
+The read-only candidate-screening script is `scripts/screen-elix-candidates.mjs`. It queries Montra public API routes directly, collects separate market, directory, liquidity, and holder evidence, and writes a timestamped JSON artifact. Its shortlist and percentile scores are research aids only; incomplete evidence is labelled and no basket is automatically selected. Run locally with `node scripts/screen-elix-candidates.mjs`; validate helper behavior with `node --test scripts/screen-elix-candidates.test.mjs`.
 
 ## Official technical references
 - https://montralaunch.com/docs/events
