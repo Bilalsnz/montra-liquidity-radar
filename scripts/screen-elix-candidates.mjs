@@ -7,12 +7,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const API_PROXY_URL = process.env.MONTRA_API_PROXY || "https://montra-radar.vercel.app/api/montra";
+export const API_PROXY_URL = process.env.MONTRA_API_ORIGIN || "https://api.montraxyz.com";
 
 export function proxyRequestUrl(path) {
   const [route, queryString = ""] = path.split("?");
   const url = new URL(API_PROXY_URL);
-  url.searchParams.set("path", "/api" + route);
+  if (url.protocol !== "https:") throw new Error("MONTRA_API_ORIGIN must use HTTPS");
+  url.pathname = `/api${route}`;
   for (const [key, value] of new URLSearchParams(queryString)) url.searchParams.set(key, value);
   return url.toString();
 }
@@ -320,7 +321,7 @@ async function main() {
       ecosystemDetailRoute: "/api/directory/tokens/{token}",
       liquidityRoute: "/api/tokens/{token}/liquidity",
       holdersRoute: "/api/tokens/{token}/holders?limit=20",
-      proxy: API_PROXY_URL,
+      apiOrigin: API_PROXY_URL,
       launchPagesRead: pagesRead,
       launchCardsSeen: launchCards.length,
       directoryCardsSeen: directoryCards.length,
