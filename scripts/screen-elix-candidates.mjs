@@ -237,7 +237,7 @@ async function main() {
   const launchCards = [];
   let pagesRead = 0;
   for (let page = 1; page <= PAGES; page += 1) {
-    const payload = await getJson(`/tokens?sort=volume&page=${page}&limit=${LIMIT}`);
+    const payload = await getJson(`/api/tokens?sort=volume&page=${page}&limit=${LIMIT}`);
     const pageTokens = unwrapList(payload);
     pagesRead += 1;
     launchCards.push(...pageTokens);
@@ -248,7 +248,7 @@ async function main() {
   let directoryCards = [];
   let directoryFetchError = null;
   try {
-    const directoryPayload = await getJson("/directory/deepest?limit=50");
+    const directoryPayload = await getJson("/api/directory/deepest?limit=50");
     directoryCards = unwrapList(directoryPayload, ["tokens", "items", "results"]);
   } catch (error) {
     directoryFetchError = String(error);
@@ -283,9 +283,9 @@ async function main() {
   const enriched = await mapLimit(shortlist, CONCURRENCY, async (token) => {
     const address = encodeURIComponent(token.address);
     const endpoints = [
-      ["directory", `/directory/tokens/${address}`],
+      ["directory", `/api/directory/tokens/${address}`],
       ...(token.sources.includes("montra_launch")
-        ? [["detail", `/tokens/${address}`], ["liquidity", `/tokens/${address}/liquidity`], ["holders", `/tokens/${address}/holders?limit=20`]]
+        ? [["detail", `/api/tokens/${address}`], ["liquidity", `/api/tokens/${address}/liquidity`], ["holders", `/api/tokens/${address}/holders?limit=20`]]
         : []),
     ];
     const pairs = await Promise.all(endpoints.map(async ([key, path]) => {
