@@ -17,6 +17,12 @@ test("direct Montra API URL preserves path and query parameters", () => {
   assert.equal(url.searchParams.get("limit"), "100");
 });
 
+test("API-prefixed internal routes are not double-prefixed", () => {
+  const url = new URL(proxyRequestUrl("/api/tokens?sort=volume&page=1&limit=100"));
+  assert.equal(url.pathname, "/api/tokens");
+  assert.equal(url.searchParams.get("sort"), "volume");
+});
+
 test("list extraction handles direct and nested API envelopes", () => {
   assert.deepEqual(unwrapList({ tokens: [{ address: "0x1" }] }), [{ address: "0x1" }]);
   assert.deepEqual(unwrapList({ data: { items: [1, 2] } }), [1, 2]);
