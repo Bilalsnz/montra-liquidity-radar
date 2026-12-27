@@ -68,7 +68,15 @@ export async function handleTelegramUpdate(update:any){
   const stamp=heartbeat?Number(heartbeat):NaN;
   const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
   const online=age!==null&&age<120;
-  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+(lastError?"\nLast scan error: <code>"+esc(lastError)+"</code>":"\nLast scan error: none recorded"));
+  const lastScan=await state("last_successful_scan");
+  const lastBlock=await state("last_scanned_block");
+  const rpc=await state("rpc_configured");
+  const range=await state("current_block_range");
+  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+"\nLast successful scan: "+esc(lastScan??"NONE")+"\nLast scanned block: "+esc(lastBlock??"UNKNOWN")+"\nConfigured RPC: "+esc(rpc??"UNKNOWN")+"\nBlock range: "+esc(range??"UNKNOWN")+(lastError?"\nLast scan error: <code>"+esc(lastError)+"</code>":"\nLast scan error: none recorded"));
+ } else if(cmd==="/nav"||cmd==="/premium"){
+  await sendMessage(id,cmd==="/nav"?"<b>Composite NAV — UNAVAILABLE</b>\nVerified on-chain weights and current constituent prices are not connected. No NAV is estimated.\nhttps://composites.montramarkets.xyz":"<b>Composite premium/discount — UNAVAILABLE</b>\nRequires verified NAV and a fresh secondary-pool quote.\nhttps://composites.montramarkets.xyz");
+ } else if(cmd==="/mint"||cmd==="/redeem"){
+  await sendMessage(id,(cmd==="/mint"?"<b>In-kind minting</b>\nDeposit the fixed recipe's underlying assets to mint shares.":"<b>In-kind redemption</b>\nRedeem shares for the underlying assets according to the fixed recipe.")+"\nOfficial app: https://composites.montramarkets.xyz");
  } else if(cmd==="/index"||cmd==="/basket"||cmd==="/composites"){
   await sendMessage(id,formatIndex()+"\n\n🧩 <b>Explore Montra Composites</b>\n<a href=\"https://composites.montramarkets.xyz\">Open the official Composites app</a>\n\nA share is minted/redeemed in kind from its fixed recipe. Secondary-pool prices can diverge from basket value; compare the pool price with the underlying value before acting.");
  } else if(cmd==="/methodology"){
@@ -85,7 +93,7 @@ export async function handleTelegramUpdate(update:any){
   const s=await counts();
   await sendMessage(id,"📡 <b>ELIX usage</b>\nUnique chats seen: "+s.users+"\nActive in last 30 days: "+s.active30d+"\nCurrently subscribed: "+s.subscribers+"\nLaunches tracked: "+s.launches);
  } else if(cmd==="/help"){
-  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/composites — composite basket status and explainer\n/index — basket and publication status\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
+  await sendMessage(id,"🧭 <b>ELIX commands</b>\n/start — subscribe\n/stop — unsubscribe\n/alerts — notification settings\n/composites — Composite publication status\n/basket — configured basket preview (not on-chain verification)\n/nav — verified NAV status\n/premium — pool premium/discount status\n/mint — minting guide\n/redeem — redemption guide\n/index — index status\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/methodology — selection rules\n/performance — verified performance status\n/summary — network activity\n/latest — recent launches\n/stats — aggregate usage stats\n/help — commands");
  } else if(cmd==="/broadcast_test"&&admins.has(String(m.from?.id))){
   await sendMessage(id,"✅ ELIX Telegram webhook is online.");
  }
