@@ -4,7 +4,14 @@ import {launchForPool,launchAlertSent,launches,mark,markLaunchAlertSent,saveLaun
 import {notifyLaunch,notifyLiquidity} from "./telegram.js";
 import {getPoolLiquidityUsd,meetsLiquidityThreshold,minimumLiquidityUsd} from "./market.js";
 
-const confirmations=BigInt(process.env.CONFIRMATIONS??"2"),range=BigInt(process.env.BLOCK_RANGE??"500");
+const confirmations=BigInt(process.env.CONFIRMATIONS??"2");
+const DEFAULT_RANGE=BigInt(process.env.BLOCK_RANGE??"500");
+const MIN_RANGE=BigInt(process.env.MIN_BLOCK_RANGE??"25");
+let adaptiveRange=DEFAULT_RANGE;
+function isTransientScanError(err:unknown){
+ const m=String((err as any)?.shortMessage??(err as any)?.message??err).toLowerCase();
+ return /429|403|rate.?limit|too many|timeout|timed out|response size|payload too large|block range|limit exceeded|502|503|504/.test(m);
+}
 const swapped=parseAbiItem("event Swap(bytes32 indexed id,address indexed sender,int128 amount0,int128 amount1,uint160 sqrtPriceX96,uint128 liquidity,int24 tick)");
 const key=(tx:Hex,index:number)=>tx.toLowerCase()+":"+index;
 
@@ -122,6 +129,8 @@ async function scan(from:bigint,to:bigint){
 
 export async function runMonitorOnce(){
  const latest=await client.getBlockNumber(),safe=latest>confirmations?latest-confirmations:0n;
+ await setState("rpc_configured", (process.env.RPC_URLS??process.env.RPC_URL??"https://rpc.elysium.kinetiq.xyz,https://triport.io/public/elysium,https://rpc.montraxyz.com").split(",")[0].trim());
+ await setState("current_block_range",adaptiveRange.toString());
  let cursor=await state("cursor");
  if(!cursor){
   const start=process.env.START_BLOCK?.trim()?BigInt(process.env.START_BLOCK):latest;
@@ -131,8 +140,26 @@ export async function runMonitorOnce(){
  }
  const from=BigInt(cursor)+1n;
  if(from>safe)return {processed:false,from:from.toString(),safe:safe.toString()};
- const to=from+range-1n>safe?safe:from+range-1n;
- await scan(from,to);
- await setState("cursor",to.toString());
- return {processed:true,from:from.toString(),to:to.toString()};
+ const to=from+adaptiveRange-1n>safe?safe:from+adaptiveRange-1n;
+ try{
+  await scan(from,to);
+  await setState("cursor",to.toString());
+  await setState("last_scanned_block",to.toString());
+  await setState("last_successful_scan",new Date().toISOString());
+  await setState("worker_last_error","");
+  if(adaptiveRange<DEFAULT_RANGE){
+   const grown=adaptiveRange+adaptiveRange/2n;
+   adaptiveRange=grown>DEFAULT_RANGE?DEFAULT_RANGE:grown;
+  }
+  await setState("current_block_range",adaptiveRange.toString());
+  return {processed:true,from:from.toString(),to:to.toString()};
+ }catch(err){
+  if(isTransientScanError(err)&&adaptiveRange>MIN_RANGE){
+   const smaller=adaptiveRange/2n;
+   adaptiveRange=smaller<MIN_RANGE?MIN_RANGE:smaller;
+   await setState("current_block_range",adaptiveRange.toString());
+  }
+  await setState("worker_last_error",String((err as any)?.shortMessage??(err as any)?.message??err).slice(0,400));
+  throw err;
+ }
 }
