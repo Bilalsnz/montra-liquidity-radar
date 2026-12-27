@@ -10,7 +10,7 @@ test("numeric conversion rejects missing and non-finite values", () => {
 
 test("direct Montra API URL preserves path and query parameters", () => {
   const url = new URL(proxyRequestUrl("/tokens?sort=volume&page=2&limit=100"));
-  assert.equal(url.origin, "https://api.montraxyz.com");
+  assert.equal(url.origin, "https://montralaunch.com");
   assert.equal(url.pathname, "/api/tokens");
   assert.equal(url.searchParams.get("sort"), "volume");
   assert.equal(url.searchParams.get("page"), "2");
