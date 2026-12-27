@@ -41,7 +41,7 @@ export async function handleTelegramUpdate(update:any){
  const cmd=parts[0].split("@")[0].toLowerCase();
  if(cmd==="/start"){
   await subscribe(id);
-  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /index to inspect basket status.\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
+  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /composites to inspect the basket guide and configured preview.\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
  } else if(cmd==="/stop"){
   await unsubscribe(id);
   await sendMessage(id,"You are unsubscribed from ELIX alerts. Your Telegram chat ID remains in a usage record so aggregate unique-chat statistics stay accurate; message text is not stored. Send /start to subscribe again.");
