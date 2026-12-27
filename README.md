@@ -6,11 +6,11 @@ Independent Elysium ecosystem intelligence: Montra launch/liquidity alerts today
 
 ## Product
 - **ELIX Composite:** proposed fixed basket selected using observable liquidity, trading activity, holder activity, and ecosystem relevance. Initial target: transparent weights totaling 100%.
-- **ELIX Telegram:** private direct-message alerts for Montra launches and liquidity events on Elysium.
+- **ELIX Telegram:** private direct-message alerts for Montra launches and liquidity events on Elysium, plus `/composites` for the fixed-recipe explainer, configured basket preview (if set), and official Composites app link.
 - **ELIX Index page:** explains methodology and links to the Telegram bot and Montra Composites.
 
 ## Telegram commands
-/start subscribe · /stop unsubscribe · /alerts settings · /index basket status · /methodology selection rules · /performance verified-performance status · /latest recent launches · /summary network activity · /stats aggregate usage · /help commands.
+/start subscribe · /stop unsubscribe · /alerts settings · /composites Composite guide and configured basket preview · /index basket status · /methodology selection rules · /performance verified-performance status · /latest recent launches · /summary network activity · /stats aggregate usage · /help commands.
 
 ## Usage analytics
 The database now keeps a minimal `radar_users` record with chat ID and first/last-seen timestamps. `/stats` reports aggregate unique chats seen, chats active in the last 30 days, currently subscribed chats, and launches tracked. It does not expose user IDs or names. `/stop` removes alert subscriptions but retains the chat ID for aggregate counts; `/forgetme` deletes both the subscription and usage record. Message text is not stored.
