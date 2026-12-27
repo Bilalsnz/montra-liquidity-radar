@@ -7,7 +7,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const API_PROXY_URL = process.env.MONTRA_API_ORIGIN || "https://montralaunch.com";
+export const API_PROXY_URL = process.env.MONTRA_API_ORIGIN || "https://api.montraxyz.com";
 
 export function proxyRequestUrl(path) {
   const [route, queryString = ""] = path.split("?");
