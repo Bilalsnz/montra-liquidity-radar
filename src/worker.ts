@@ -23,7 +23,7 @@ async function main(){
   while(true){
     try{
       const r=await runMonitorOnce();
-      if(lastError){await setState("worker_last_error","");lastError="";}
+      if(r.processed && lastError){await setState("worker_last_error","");lastError="";}
       if(r.processed)console.log("[monitor] scanned",r.from,"→",r.to);
     }catch(e){
       console.error("[monitor] scan failed; cursor retained:",e);
