@@ -61,6 +61,10 @@ export async function handleTelegramUpdate(update:any){
  } else if(cmd==="/status"){
   const heartbeat=await state("worker_heartbeat");
   const lastError=await state("worker_last_error");
+  const lastScan=await state("last_successful_scan");
+  const lastBlock=await state("last_scanned_block");
+  const activeRpc=await state("rpc_configured");
+  const blockRange=await state("current_block_range");
   const stamp=heartbeat?Number(heartbeat):NaN;
   const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
   const online=age!==null&&age<120;
