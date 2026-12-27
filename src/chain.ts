@@ -1,6 +1,6 @@
 import { defineChain, http, createPublicClient, parseAbiItem, fallback } from "viem";
 
-const rpcUrls = (process.env.RPC_URLS ?? process.env.RPC_URL ?? "https://rpc.montraxyz.com,https://montralaunch.com/api/rpc")
+const rpcUrls = (process.env.RPC_URLS ?? process.env.RPC_URL ?? "https://rpc.elysium.kinetiq.xyz,https://triport.io/public/elysium,https://rpc.montraxyz.com")
   .split(",")
   .map((url) => url.trim())
   .filter(Boolean);
@@ -13,10 +13,10 @@ export const chain = defineChain({
 });
 export const client = createPublicClient({
   chain,
-  transport: fallback(rpcUrls.map((url) => http(url, { timeout: 20000, retryCount: 1 })), {
+  transport: fallback(rpcUrls.map((url) => http(url, { timeout: 20000, retryCount: 0 })), {
     rank: false,
-    retryCount: 2,
-    retryDelay: 500,
+    retryCount: 3,
+    retryDelay: 1000,
   }),
 });
 export const FACTORY = (process.env.FACTORY_ADDRESS ?? "0x38D3ef3A06D18fA3286Fb5dEAfe611be725fcD15") as `0x${string}`;
