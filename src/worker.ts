@@ -18,12 +18,13 @@ async function main(){
   const id=await client.getChainId();
   if(id!==Number(process.env.CHAIN_ID??99901))throw new Error("Wrong RPC chain ID: "+id);
   await setState("worker_heartbeat",String(Date.now()));
+  await setState("worker_last_error","");
   lastHeartbeat=Date.now();
   console.log("📡 Montra Liquidity Radar worker online · Elysium",id);
   while(true){
     try{
       const r=await runMonitorOnce();
-      if(lastError){await setState("worker_last_error","");lastError="";}
+      if(r.processed && lastError){await setState("worker_last_error","");lastError="";}
       if(r.processed)console.log("[monitor] scanned",r.from,"→",r.to);
     }catch(e){
       console.error("[monitor] scan failed; cursor retained:",e);
