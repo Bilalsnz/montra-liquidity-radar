@@ -1,4 +1,4 @@
-import {counts,launches,subscribe,subscribers,unsubscribe,forgetUser,setAlertPreference,trackUser,state} from "./db.js";
+import {counts,launches,subscribe,unsubscribe,forgetUser,setAlertPreference,trackUser,state,enqueueNotifications,pendingNotifications,markNotificationDelivered,markNotificationFailed,notificationStats} from "./db.js";
 import {basketAssets,basketStatus} from "./elix.js";
 const token=process.env.TELEGRAM_BOT_TOKEN;
 if(!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
@@ -11,22 +11,35 @@ export async function sendMessage(chatId:string|number,text:string){
  const j=await r.json() as {ok:boolean;description?:string};
  if(!r.ok||!j.ok) throw new Error(j.description??"Telegram sendMessage failed");
 }
-export async function broadcast(message:string,kind:"launch"|"liquidity"){
- const ids=await subscribers(kind);
- const results=await Promise.allSettled(ids.map(id=>sendMessage(id,message)));
- results.forEach((r,i)=>{if(r.status==="rejected") console.error("[telegram] delivery to",ids[i],r.reason);});
+let flushing=false;
+export async function flushNotifications(){
+ if(flushing)return;
+ flushing=true;
+ try{
+  const rows=await pendingNotifications(50);
+  for(const row of rows){
+   try{await sendMessage(row.chatId,row.message);await markNotificationDelivered(row.eventKey,row.chatId);}
+   catch(error){const message=String(error);console.error("[telegram] delivery failed; queued for retry",row.chatId,message);await markNotificationFailed(row.eventKey,row.chatId,message);}
+  }
+ }finally{flushing=false;}
 }
-export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string;liquidityUsd:number;minimumUsd:number}){
+export async function broadcast(eventKey:string,message:string,kind:"launch"|"liquidity"){
+ const queued=await enqueueNotifications(eventKey,kind,message);
+ console.log("[telegram] notification queued",kind,eventKey,"recipients",queued);
+ await flushNotifications();
+ return queued;
+}
+export function launchAlert(x:{name:string;symbol:string;token:string;creator:string;poolId:string;seed:string;tx:string;liquidityUsd:number|null;minimumUsd:number}){
  const tokenUrl=process.env.MONTRA_TOKEN_URL_TEMPLATE?.replaceAll("{address}",x.token);
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
- return ["🧭 <b>ELIX · NEW MONTRA TOKEN + LIQUIDITY</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"","📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
+ return ["🧭 <b>ELIX · NEW MONTRA TOKEN DETECTED</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","👤 Creator: <code>"+esc(x.creator)+"</code>","💧 Pool liquidity: <b>"+(x.liquidityUsd===null?"not available yet":"$"+x.liquidityUsd.toFixed(2))+"</b>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",tokenUrl?"🔎 <a href=\""+esc(tokenUrl)+"\">View token</a>":"",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"","📋 TX: <code>"+esc(x.tx)+"</code>"].filter(Boolean).join("\n");
 }
 export function liquidityAlert(x:{name:string;symbol:string;token:string;poolId:string;sender:string;delta:string;tx:string;liquidityUsd:number;minimumUsd:number}){
  const txUrl=process.env.ELYSIUM_TX_URL_TEMPLATE?.replaceAll("{hash}",x.tx);
  return ["💧 <b>ELIX · LIQUIDITY THRESHOLD MET</b>","","🪙 <b>"+esc(x.name)+"</b> ($"+esc(x.symbol)+")","📄 Contract: <code>"+esc(x.token)+"</code>","📊 Current pool liquidity: <b>$"+x.liquidityUsd.toFixed(2)+"</b> (minimum $"+x.minimumUsd.toFixed(0)+")","➕ Liquidity delta: <b>"+esc(x.delta)+" raw units</b>","📨 Position caller: <code>"+esc(x.sender)+"</code>","🧩 Pool: <code>"+esc(x.poolId)+"</code>","","🛒 <a href=\""+tradeUrl(x.token)+"\">Trade on Montra</a>",txUrl?"🔗 <a href=\""+esc(txUrl)+"\">View transaction</a>":"📋 TX: <code>"+esc(x.tx)+"</code>"].join("\n");
 }
-export const notifyLaunch=(x:Parameters<typeof launchAlert>[0])=>broadcast(launchAlert(x),"launch");
-export const notifyLiquidity=(x:Parameters<typeof liquidityAlert>[0])=>broadcast(liquidityAlert(x),"liquidity");
+export const notifyLaunch=(eventKey:string,x:Parameters<typeof launchAlert>[0])=>broadcast(eventKey,launchAlert(x),"launch");
+export const notifyLiquidity=(eventKey:string,x:Parameters<typeof liquidityAlert>[0])=>broadcast(eventKey,liquidityAlert(x),"liquidity");
 function formatIndex():string{
  const assets=basketAssets();
  if(!assets.length)return "🧭 <b>ELIX · Elysium Liquidity Index</b>\n\nThe Composite basket has not been published yet. We will show verified holdings and weights here once the Montra Composite is created and its configuration is confirmed.\n\nNo token constituents or performance figures are being assumed.";
@@ -64,11 +77,12 @@ export async function handleTelegramUpdate(update:any){
   const lastScan=await state("last_successful_scan");
   const lastBlock=await state("last_scanned_block");
   const activeRpc=await state("rpc_configured");
+  const delivery=await notificationStats();
   const blockRange=await state("current_block_range");
   const stamp=heartbeat?Number(heartbeat):NaN;
   const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
   const online=age!==null&&age<120;
-  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+"\nLast successful scan: "+esc(lastScan??"NONE")+"\nLast scanned block: "+esc(lastBlock??"UNKNOWN")+"\nConfigured RPC: "+esc(activeRpc??"UNKNOWN")+"\nBlock range: "+esc(blockRange??"UNKNOWN")+(lastError?"\nLast scan error: <code>"+esc(lastError)+"</code>":"\nLast scan error: none recorded"));
+  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+"\\nLast successful scan: "+esc(lastScan??"NONE")+"\\nLast scanned block: "+esc(lastBlock??"UNKNOWN")+"\\nConfigured RPC: "+esc(activeRpc??"UNKNOWN")+"\\nBlock range: "+esc(blockRange??"UNKNOWN")+(lastError?"\\nLast scan error: <code>"+esc(lastError)+"</code>":"\\nLast scan error: none recorded")+"\\n\\n📨 <b>Telegram delivery</b>\\nPending/retrying: "+delivery.pending+"\\nDelivered: "+delivery.sent+"\\nRetry attempts: "+delivery.attempts);
  } else if(cmd==="/nav"||cmd==="/premium"){
   await sendMessage(id,cmd==="/nav"?"<b>Composite NAV — UNAVAILABLE</b>\nVerified on-chain weights and current constituent prices are not connected. No NAV is estimated.\nhttps://composites.montramarkets.xyz":"<b>Composite premium/discount — UNAVAILABLE</b>\nRequires verified NAV and a fresh secondary-pool quote.\nhttps://composites.montramarkets.xyz");
  } else if(cmd==="/mint"||cmd==="/redeem"){
