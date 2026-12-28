@@ -13,6 +13,8 @@ export function ensureSchema(){
   await sql.unsafe("ALTER TABLE radar_subscribers ADD COLUMN IF NOT EXISTS launch_alerts BOOLEAN NOT NULL DEFAULT TRUE");
   await sql.unsafe("ALTER TABLE radar_subscribers ADD COLUMN IF NOT EXISTS liquidity_alerts BOOLEAN NOT NULL DEFAULT TRUE");
   await sql.unsafe("CREATE TABLE IF NOT EXISTS radar_users (chat_id TEXT PRIMARY KEY,first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await sql.unsafe("CREATE TABLE IF NOT EXISTS radar_notifications (event_key TEXT NOT NULL,chat_id TEXT NOT NULL,kind TEXT NOT NULL,message TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),last_error TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),sent_at TIMESTAMPTZ,PRIMARY KEY(event_key,chat_id))");
+  await sql.unsafe("CREATE INDEX IF NOT EXISTS radar_notifications_pending_idx ON radar_notifications(status,next_attempt_at)");
   await sql.unsafe("INSERT INTO radar_users(chat_id,first_seen_at,last_seen_at) SELECT chat_id,created_at,created_at FROM radar_subscribers ON CONFLICT(chat_id) DO NOTHING");
  })(); return schemaReady;
 }
@@ -32,3 +34,27 @@ export async function forgetUser(id:string){await ensureSchema();await sql`DELET
 export async function setAlertPreference(id:string,kind:"launch"|"liquidity",enabled:boolean){await ensureSchema();const column=kind==="launch"?"launch_alerts":"liquidity_alerts";await sql.unsafe(`UPDATE radar_subscribers SET ${column}=$1 WHERE chat_id=$2`,[enabled,id]);}
 export async function subscribers(kind?:"launch"|"liquidity"){await ensureSchema();const column=kind==="launch"?"launch_alerts":kind==="liquidity"?"liquidity_alerts":null;const r=column?await sql.unsafe(`SELECT chat_id FROM radar_subscribers WHERE ${column}=TRUE ORDER BY created_at`):await sql`SELECT chat_id FROM radar_subscribers ORDER BY created_at`;return r.map(x=>String(x.chat_id));}
 export async function counts(){await ensureSchema();const r=await sql`SELECT (SELECT COUNT(*) FROM radar_launches)::int AS launches,(SELECT COUNT(*) FROM radar_subscribers)::int AS subscribers,(SELECT COUNT(*) FROM radar_users)::int AS users,(SELECT COUNT(*) FROM radar_users WHERE last_seen_at>=NOW()-INTERVAL '30 days')::int AS active_30d`;return {launches:Number(r[0].launches),subscribers:Number(r[0].subscribers),users:Number(r[0].users),active30d:Number(r[0].active_30d)};}
+
+export async function enqueueNotifications(eventKey:string,kind:"launch"|"liquidity",message:string){
+ await ensureSchema();
+ const column=kind==="launch"?"launch_alerts":"liquidity_alerts";
+ const rows=await sql.unsafe(`INSERT INTO radar_notifications(event_key,chat_id,kind,message) SELECT $1,chat_id,$2,$3 FROM radar_subscribers WHERE ${column}=TRUE ON CONFLICT(event_key,chat_id) DO NOTHING RETURNING chat_id`,[eventKey,kind,message]);
+ return rows.length;
+}
+export async function pendingNotifications(limit=50){
+ await ensureSchema();
+ return await sql`SELECT event_key AS "eventKey",chat_id AS "chatId",message,attempts FROM radar_notifications WHERE status='pending' AND next_attempt_at<=NOW() ORDER BY created_at LIMIT ${limit}` as unknown as Array<{eventKey:string;chatId:string;message:string;attempts:number}>;
+}
+export async function markNotificationDelivered(eventKey:string,chatId:string){
+ await ensureSchema();
+ await sql`UPDATE radar_notifications SET status='sent',sent_at=NOW(),last_error=NULL WHERE event_key=${eventKey} AND chat_id=${chatId}`;
+}
+export async function markNotificationFailed(eventKey:string,chatId:string,error:string){
+ await ensureSchema();
+ await sql`UPDATE radar_notifications SET attempts=attempts+1,last_error=${error.slice(0,500)},next_attempt_at=NOW()+make_interval(secs=>LEAST(3600,(2 ^ LEAST(attempts,10))::int)) WHERE event_key=${eventKey} AND chat_id=${chatId} AND status='pending'`;
+}
+export async function notificationStats(){
+ await ensureSchema();
+ const r=await sql`SELECT COUNT(*) FILTER(WHERE status='pending')::int AS pending,COUNT(*) FILTER(WHERE status='sent')::int AS sent,COALESCE(SUM(attempts),0)::int AS attempts FROM radar_notifications`;
+ return {pending:Number(r[0].pending),sent:Number(r[0].sent),attempts:Number(r[0].attempts)};
+}
