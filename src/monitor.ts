@@ -56,9 +56,10 @@ async function onLaunch(log:any){
  if(seed<=0n) console.warn("[monitor] Launch without matching seed event; recording and alerting detection:",token);
  const info=await metadata(token);
  await saveLaunch({poolId,token,creator,...info,txHash:log.transactionHash,blockNumber:log.blockNumber,seedLiquidity:seed.toString()});
+ await maybeNotifyLaunch({...info,token,creator,seedLiquidity:seed.toString()},poolId,log.transactionHash,null,k);
+ console.log("[launch] detected",info.symbol,"liquidity valuation pending",token);
  const liquidityUsd=await getPoolLiquidityUsd(token,poolId,log.blockNumber,log.blockNumber);
- await maybeNotifyLaunch({...info,token,creator,seedLiquidity:seed.toString()},poolId,log.transactionHash,liquidityUsd,k);
- console.log("[launch] detected",info.symbol,"liquidity",liquidityUsd===null?"unavailable":"$"+liquidityUsd.toFixed(2),token);
+ console.log("[launch] liquidity valuation",info.symbol,liquidityUsd===null?"unavailable":"$"+liquidityUsd.toFixed(2));
  await mark(k,log.transactionHash,log.blockNumber);
 }
 
