@@ -2,6 +2,7 @@ import "dotenv/config";
 import {client} from "./chain.js";
 import {ensureSchema,sql,setState,state} from "./db.js";
 import {runMonitorOnce} from "./monitor.js";
+import {flushNotifications} from "./telegram.js";
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 let lastHeartbeat=0;
 let lastError="";
@@ -22,6 +23,7 @@ async function main(){
   console.log("📡 Montra Liquidity Radar worker online · Elysium",id);
   while(true){
     try{
+      await flushNotifications();
       const r=await runMonitorOnce();
       if(r.processed && lastError){await setState("worker_last_error","");lastError="";}
       if(r.processed)console.log("[monitor] scanned",r.from,"→",r.to);
