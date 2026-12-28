@@ -82,7 +82,7 @@ export async function handleTelegramUpdate(update:any){
   const stamp=heartbeat?Number(heartbeat):NaN;
   const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
   const online=age!==null&&age<120;
-  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+"\nLast successful scan: "+esc(lastScan??"NONE")+"\nLast scanned block: "+esc(lastBlock??"UNKNOWN")+"\nConfigured RPC: "+esc(activeRpc??"UNKNOWN")+"\nBlock range: "+esc(blockRange??"UNKNOWN")+(lastError?"\nLast scan error: <code>"+esc(lastError)+"</code>":"\nLast scan error: none recorded"));
+  await sendMessage(id,"🛰️ <b>ELIX worker status</b>\\nWorker: <b>"+(online?"ONLINE":"NOT CONFIRMED")+"</b>\\nLast heartbeat: "+(age===null?"not recorded":age+" seconds ago")+"\\nLast successful scan: "+esc(lastScan??"NONE")+"\\nLast scanned block: "+esc(lastBlock??"UNKNOWN")+"\\nConfigured RPC: "+esc(activeRpc??"UNKNOWN")+"\\nBlock range: "+esc(blockRange??"UNKNOWN")+(lastError?"\\nLast scan error: <code>"+esc(lastError)+"</code>":"\\nLast scan error: none recorded")+"\\n\\n📨 <b>Telegram delivery</b>\\nPending/retrying: "+delivery.pending+"\\nDelivered: "+delivery.sent+"\\nRetry attempts: "+delivery.attempts);
  } else if(cmd==="/nav"||cmd==="/premium"){
   await sendMessage(id,cmd==="/nav"?"<b>Composite NAV — UNAVAILABLE</b>\nVerified on-chain weights and current constituent prices are not connected. No NAV is estimated.\nhttps://composites.montramarkets.xyz":"<b>Composite premium/discount — UNAVAILABLE</b>\nRequires verified NAV and a fresh secondary-pool quote.\nhttps://composites.montramarkets.xyz");
  } else if(cmd==="/mint"||cmd==="/redeem"){
