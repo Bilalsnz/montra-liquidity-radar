@@ -1,4 +1,4 @@
-import {counts,launches,subscribe,unsubscribe,forgetUser,setAlertPreference,trackUser,state,enqueueNotifications,pendingNotifications,markNotificationDelivered,markNotificationFailed,notificationStats} from "./db.js";
+import {counts,launches,subscribe,unsubscribe,forgetUser,setAlertPreference,trackUser,claimFirstStart,state,enqueueNotifications,pendingNotifications,markNotificationDelivered,markNotificationFailed,notificationStats} from "./db.js";
 import {basketAssets,basketStatus} from "./elix.js";
 const token=process.env.TELEGRAM_BOT_TOKEN;
 if(!token) throw new Error("TELEGRAM_BOT_TOKEN is required");
@@ -6,8 +6,8 @@ const api="https://api.telegram.org/bot"+token;
 const admins=new Set((process.env.TELEGRAM_ADMIN_IDS??"").split(",").map(x=>x.trim()).filter(Boolean));
 const tradeUrl=(address:string)=>"https://montramarkets.xyz/token/"+encodeURIComponent(address.toLowerCase());
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]!));
-export async function sendMessage(chatId:string|number,text:string){
- const r=await fetch(api+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true})});
+export async function sendMessage(chatId:string|number,text:string,replyMarkup?:Record<string,unknown>){
+ const r=await fetch(api+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true,...(replyMarkup?{reply_markup:replyMarkup}:{})})});
  const j=await r.json() as {ok:boolean;description?:string};
  if(!r.ok||!j.ok) throw new Error(j.description??"Telegram sendMessage failed");
 }
@@ -54,7 +54,15 @@ export async function handleTelegramUpdate(update:any){
  const cmd=parts[0].split("@")[0].toLowerCase();
  if(cmd==="/start"){
   await subscribe(id);
-  await sendMessage(id,"🧭 <b>Welcome to ELIX</b> — Elysium Liquidity Index intelligence.\n\nLive Montra launch and liquidity alerts, with a transparent Composite basket tracker as it is published.\n\nUse /composites to inspect the basket guide and configured preview.\n/status — monitor worker health\n/forgetme — delete your usage and subscription records\n/alerts — notification controls\n/latest — recent launches\n/stats — public usage stats\n/help — all commands");
+  const firstStart=await claimFirstStart(id);
+  if(firstStart){
+   await sendMessage(id,"🧩 <b>Welcome to Montra Liquidity Radar</b>\n\n<b>Start with Composites.</b> Explore how Montra fixed-basket assets work, inspect our transparent ELIX research basket, and see what is verified versus still proposed.\n\nThis bot also monitors new Montra token launches and liquidity events on Elysium.\n\n<b>1.</b> Explore the Composites app.\n<b>2.</b> Send /composites for the basket guide and project status.\n<b>3.</b> Use /alerts to manage launch and liquidity notifications.\n\n<i>Transparency note: ELIX Core 4 is a research proposal, not a deployed Composite. We never present estimated NAV, returns or on-chain holdings as live without verification.</i>\n\n/status — worker and delivery health\n/latest — recent token launches\n/help — all commands",{inline_keyboard:[[{text:"🧩 Explore Montra Composites",url:"https://composites.montramarkets.xyz"}],[{text:"📊 Open ELIX Composite guide",url:"https://t.me/MontraLiquidityRadarBot?start=composites"}]]});
+  }else if(parts[1]?.toLowerCase()==="composites"){
+   await sendMessage(id,formatIndex()+"\\n\\n🧩 <b>Explore Montra Composites</b>\\n<a href=\\"https://composites.montramarkets.xyz\\">Open the official Composites app</a>\\n\\nA share is minted/redeemed in kind from its fixed recipe. Secondary-pool prices can diverge from basket value; compare the pool price with the underlying value before acting.");
+  }else{
+   await sendMessage(id,"🧭 <b>Welcome back to Montra Liquidity Radar</b>\\n\\nYour launch and liquidity alerts are active. Use /composites to explore the Composite tracker, /alerts to manage notifications, or /status to check worker health.\\n\\n/latest — recent launches\\n/help — all commands");
+  }
+ }
  } else if(cmd==="/stop"){
   await unsubscribe(id);
   await sendMessage(id,"You are unsubscribed from ELIX alerts. Your Telegram chat ID remains in a usage record so aggregate unique-chat statistics stay accurate; message text is not stored. Send /start to subscribe again.");
