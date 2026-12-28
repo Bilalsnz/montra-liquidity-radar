@@ -33,7 +33,7 @@ async function maybeNotifyLaunch(
  if(await launchAlertSent(poolId))return;
  await notifyLaunch(eventKey,{
   name:x.name,symbol:x.symbol,token:x.token,creator:x.creator,poolId,
-  seed:x.seedLiquidity,tx,liquidityUsd:liquidityUsd??0,minimumUsd:minimumLiquidityUsd()
+  seed:x.seedLiquidity,tx,liquidityUsd,minimumUsd:minimumLiquidityUsd()
  });
  await markLaunchAlertSent(poolId);
 }
