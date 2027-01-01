@@ -53,13 +53,17 @@ async function onLaunch(log:any){
    if(e.eventName==="PoolSeeded"&&e.args.poolId.toLowerCase()===poolId.toLowerCase())seed=e.args.liquidity;
   }catch{}
  }
- if(seed<=0n) console.warn("[monitor] Launch without matching seed event; recording and alerting detection:",token);
+ if(seed<=0n) console.warn("[monitor] Launch without matching seed event; recording without alert until verified pool liquidity reaches the minimum:",token);
  const info=await metadata(token);
  await saveLaunch({poolId,token,creator,...info,txHash:log.transactionHash,blockNumber:log.blockNumber,seedLiquidity:seed.toString()});
- await maybeNotifyLaunch({...info,token,creator,seedLiquidity:seed.toString()},poolId,log.transactionHash,null,k);
- console.log("[launch] detected",info.symbol,"liquidity valuation pending",token);
+ console.log("[launch] detected",info.symbol,"checking verified pool liquidity before alert",token);
  const liquidityUsd=await getPoolLiquidityUsd(token,poolId,log.blockNumber,log.blockNumber);
- console.log("[launch] liquidity valuation",info.symbol,liquidityUsd===null?"unavailable":"$"+liquidityUsd.toFixed(2));
+ if(meetsLiquidityThreshold(liquidityUsd)){
+  await maybeNotifyLaunch({...info,token,creator,seedLiquidity:seed.toString()},poolId,log.transactionHash,liquidityUsd,k+":launch");
+  console.log("[launch] alert sent; verified pool liquidity",info.symbol,"$"+liquidityUsd.toFixed(2));
+ }else{
+  console.log("[launch] alert withheld; pool liquidity below $"+minimumLiquidityUsd()+" or unavailable",info.symbol,liquidityUsd);
+ }
  await mark(k,log.transactionHash,log.blockNumber);
 }
 
