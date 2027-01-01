@@ -2,7 +2,7 @@ import { getEventSelector, getFunctionSelector, parseAbiItem } from "viem";
 import { POOL_MANAGER } from "./chain.js";
 
 const STATE_VIEW = "0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE";
-const MIN_LIQUIDITY_USD = 0;
+const MIN_LIQUIDITY_USD = 5;
 const Q96 = 1n << 96n;
 const MAX_UINT256 = (1n << 256n) - 1n;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -302,7 +302,7 @@ export async function getPoolLiquidityUsd(token: string, poolId: string, launchB
 }
 
 export function meetsLiquidityThreshold(amount: number | null): amount is number {
-  return amount !== null && Number.isFinite(amount) && amount > 0;
+  return amount !== null && Number.isFinite(amount) && amount >= MIN_LIQUIDITY_USD;
 }
 
 export function minimumLiquidityUsd(): number {
